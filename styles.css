@@ -172,3 +172,31 @@ tbody tr:last-child td { border-bottom: 0; }
   .stat { padding: 9px; }
   nav button { padding: 6px 8px; font-size: .82rem; }
 }
+
+.request-progress {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 14px;
+  color: var(--ink);
+  background: #e0f1eb;
+  border-bottom: 1px solid #bfded3;
+  font-weight: 700;
+}
+.request-progress[hidden] { display: none; }
+.request-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #aacbbc;
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: request-spin .75s linear infinite;
+}
+@keyframes request-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .request-spinner { animation: none; }
+}

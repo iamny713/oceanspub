@@ -1,6 +1,5 @@
 'use strict';
 
-const connectedMode = new URLSearchParams(location.search).get('backend') === 'supabase';
 const supabaseBackend = (() => {
   const url = 'https://ozwqcvtogxvwzmzovqey.supabase.co';
   const key = 'sb_publishable_DLwonL82oPmnGHP9wing6g_8e0YuLCO';

@@ -1,62 +1,6 @@
 'use strict';
 
-const storageKey = 'oceanspub-points-demonstration-v2';
-const dailyTemplate = {
-  id:'daily',name:'데일리',buyIn:2,rules:[{score:2,prize:3},{score:1,prize:1}]
-};
-const participants = [
-  {id:'sanchez',name:'산체스',pin:'123456',opening:24},
-  {id:'euro',name:'유로',pin:'123456',opening:17},
-  {id:'noyou',name:'노유킹',pin:'123456',opening:13},
-  {id:'naong',name:'나옹이',pin:'123456',opening:10}
-];
-const initial = {
-  sampleVersion: 2,
-  members: participants,
-  templates: [
-    dailyTemplate,
-    {id:'deep',name:'딥랭크',buyIn:3,rules:[
-      {score:5,prize:null},{score:3,prize:null}
-    ]},
-    {id:'first',name:'첫 게임',buyIn:0,rules:[]},
-    {id:'mtt',name:'MTT',buyIn:5,rules:[100,65,40,25,15].map(score=>({score,prize:null}))}
-  ],
-  games: [
-    {...dailyTemplate,no:1,closed:true,closedAt:'2026-12-09T12:10:00+09:00',
-      players:[
-        {member:'sanchez',rank:1,score:2,prize:3},
-        {member:'euro',rank:2,score:1,prize:1}
-      ]},
-    {...dailyTemplate,no:2,closed:false,players:[{member:'noyou',rank:null,score:null,prize:null}]}
-  ],
-  ledger: [
-    ...participants.map(member=>({
-      member:member.id,kind:'발급',amount:member.opening,
-      reason:'결제',at:'2026-12-09T11:00:00+09:00'
-    })),
-    ...['sanchez','euro'].map(member=>({
-      member,kind:'차감',amount:-2,reason:'#1 데일리 바이인',at:'2026-12-09T11:30:00+09:00'
-    })),
-    {member:'sanchez',kind:'지급',amount:3,reason:'#1 데일리 1위',at:'2026-12-09T12:10:00+09:00'},
-    {member:'euro',kind:'지급',amount:1,reason:'#1 데일리 2위',at:'2026-12-09T12:10:00+09:00'},
-    {member:'sanchez',kind:'회수',amount:-1,reason:'오발급 정정',at:'2026-12-09T12:40:00+09:00'},
-    {member:'noyou',kind:'차감',amount:-2,reason:'#2 데일리 바이인',at:'2026-12-10T11:00:00+09:00'}
-  ],
-  achievements: [],
-  nextGame:3
-};
-
-function load(){
-  const saved=JSON.parse(localStorage.getItem(storageKey) ?? 'null');
-  if(!saved) return structuredClone(initial);
-  if(saved.sampleVersion!==2){
-    saved.templates=saved.templates.map(template=>template.id==='daily'?structuredClone(dailyTemplate):template);
-    saved.games.push({...structuredClone(dailyTemplate),no:saved.nextGame++,closed:false,players:[]});
-    saved.sampleVersion=2;
-  }
-  return saved;
-}
-let data=connectedMode?{members:[],ledger:[],templates:[],games:[],achievements:[]}:load();
+let data={members:[],ledger:[],templates:[],games:[],achievements:[]};
 let ledgerKind='';
 let message='';
 const app=document.querySelector('#app');
@@ -79,8 +23,7 @@ function transactionTime(value){
   return `<time class="small" datetime="${date.toISOString()}">${transactionClock.format(date)}</time>`;
 }
 const memberName=id=>data.members.find(member=>member.id===id)?.name ?? '';
-const balance=id=>data.members.find(member=>member.id===id)?.balance ?? data.ledger.filter(item=>item.member===id)
-  .reduce((total,item)=>total+item.amount,0);
+const balance=id=>data.members.find(member=>member.id===id)?.balance ?? 0;
 const options=(items,selected)=>items.map(([id,label])=>
   `<option value="${escapeHtml(id)}"${String(id)===String(selected)?' selected':''}>${escapeHtml(label)}</option>`).join('');
 function table(head,rows,empty){
@@ -93,16 +36,14 @@ function table(head,rows,empty){
 const pointKinds=['발급','지급','차감','회수'];
 
 function ledgerView(id){
-  const entries=data.ledger.filter(item=>item.member===id);
-  let running=0;
-  const rows=entries.map(item=>({item,running:item.balanceAfter ?? (running+=item.amount)}));
+  const rows=data.ledger.filter(item=>item.member===id).reverse();
   return table(['처리 시각 (KST)','구분','사유','변동','처리 후 잔액'],
-    rows.reverse().filter(({item})=>!ledgerKind || item.kind===ledgerKind).map(({item,running})=>[
+    rows.filter(item=>!ledgerKind || item.kind===ledgerKind).map(item=>[
       transactionTime(item.at),
       `<span class="badge" data-kind="${item.kind}">${item.kind}</span>`,
       escapeHtml(item.reason),
       `<span class="${item.amount>0?'plus':'minus'}">${item.amount>0?'+':''}${points(item.amount)}</span>`,
-      points(running)
+      points(item.balanceAfter)
     ]),'해당하는 포인트 이력이 없습니다.');
 }
 
@@ -127,7 +68,7 @@ function gameResults(id){
     ]),'아직 종료된 참가 게임이 없습니다.');
 }
 
-function loginPage({subtitle,title,nameLabel,passwordLabel,numeric=false,demo=''}){
+function loginPage({subtitle,title,nameLabel,passwordLabel,numeric=false}){
   return `<div class="login">
     <section class="login-brand">
       <svg width="88" height="88" viewBox="0 0 44 44" fill="none" aria-hidden="true">
@@ -145,11 +86,36 @@ function loginPage({subtitle,title,nameLabel,passwordLabel,numeric=false,demo=''
           ${numeric?'inputmode="numeric" pattern="[0-9]{6}"':''} autocomplete="current-password" required></label>
         <button class="primary">로그인</button>
       </form>
-      ${demo?`<p class="demo">체험 계정 <strong>${demo}</strong></p>`: ''}
     </section></div>`;
 }
 
 function fail(text){
   message=text;
   app.querySelector('[role="status"]').textContent=text;
+}
+
+let remotePending=false;
+const progressBanner=document.createElement('div');
+progressBanner.className='request-progress';
+progressBanner.setAttribute('role','status');
+progressBanner.innerHTML='<span class="request-spinner" aria-hidden="true"></span><span></span>';
+progressBanner.hidden=true;
+header.after(progressBanner);
+
+async function runRemote(operation,label='데이터를 불러오는 중…'){
+  if(remotePending) return;
+  remotePending=true;
+  app.setAttribute('aria-busy','true');
+  progressBanner.hidden=false;
+  progressBanner.lastElementChild.textContent=label;
+  let failure;
+  try { await operation(); }
+  catch(error){ failure=error.message || '연결을 확인하고 다시 시도해 주세요.'; }
+  finally {
+    progressBanner.hidden=true;
+    progressBanner.lastElementChild.textContent='';
+    app.removeAttribute('aria-busy');
+    remotePending=false;
+  }
+  if(failure) fail(failure);
 }

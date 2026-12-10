@@ -1,10 +1,8 @@
 'use strict';
 
-const demoAccount={name:'manager',password:'123456'};
 let session=null;
 let tab='points';
 let selectedMember=data.members[0]?.id;
-let remotePending=false;
 const pendingRequests=new Map();
 const liveGames=()=>data.games.filter(game=>!game.closed);
 const adjustmentReasons={발급:['결제','미션 달성','운영 보상','기타'],회수:['오발급 정정','환불','기타']};
@@ -66,7 +64,7 @@ function templatePage(){
       ${data.templates.map(template=>`<h3>${escapeHtml(template.name)} · 바이인 ${points(template.buyIn)}</h3>
         ${table(['순위','점수','프라이즈'],template.rules.map((rule,index)=>[
           `${index+1}위`,format(rule.score),rule.prize===null?'아웃 시 입력':points(rule.prize)
-        ]),'등록된 순위가 없습니다.')}`).join('')}
+        ]),'등록된 순위가 없습니다.')}`).join('') || '<p class="small">등록된 게임 종류가 없습니다.</p>'}
     </section>
   </div>`;
 }
@@ -105,12 +103,12 @@ function gamePage(){
   return `<div class="page-title"><h1>게임 진행</h1><p>게임을 열고 바이인과 순위를 기록한 뒤 프라이즈를 지급합니다.</p></div><div class="work-grid">
     <div>
     <section class="panel"><h2>게임 열기</h2>
-      <form class="stack" data-form="open">
+      ${data.templates.length?`<form class="stack" data-form="open">
         <label>게임 종류<select name="template">${options(data.templates.map(item=>[
           item.id,`${item.name} · ${points(item.buyIn)}`
         ]))}</select></label>
         <button class="primary">새 게임 생성</button>
-      </form>
+      </form>`:'<p>등록된 게임 종류가 없습니다.</p><button type="button" data-action="tab" data-tab="templates">게임 종류 등록</button>'}
     </section>
     <h2>진행 중인 게임</h2><div class="games">${running.map(gameCard).join('') || '<p class="small">진행 중인 게임이 없습니다.</p>'}</div>
     </div><section class="panel"><h2>바이인 등록</h2>
@@ -176,14 +174,6 @@ async function refreshRemote(member=selectedMember){
   if(id) next.ledger=await supabaseBackend.rpc('oceans_ledger',{p_member:id});
   data=next;
   selectedMember=id;
-}
-
-async function runRemote(operation){
-  if(remotePending) return;
-  remotePending=true;
-  try { await operation(); }
-  catch(error){ fail(error.message || '연결을 확인하고 다시 시도해 주세요.'); }
-  finally { remotePending=false; }
 }
 
 async function retryableRpc(name,payload){
@@ -271,11 +261,11 @@ function showPrizeFields(form){
 function render(){
   header.innerHTML=`<div class="topbar"><span class="brand">OCEANS <span>PUB</span></span>
     ${session?`<nav aria-label="주 메뉴">${[
-      ['points','포인트 관리'],['games','게임 진행'],['templates','게임 종류'],['members','회원 관리'],...(connectedMode?[['accounts','계정 발급']]:[])
+      ['points','포인트 관리'],['games','게임 진행'],['templates','게임 종류'],['members','회원 관리'],['accounts','계정 발급']
     ].map(([id,label])=>`<button data-action="tab" data-tab="${id}" aria-current="${tab===id}">${label}</button>`).join('')}</nav>
-      <div class="account"><span>관리자</span>${connectedMode?'<button data-action="refresh">새로고침</button>':''}<button data-action="logout">로그아웃</button></div>`:''}</div>`;
+      <div class="account"><span>관리자</span><button data-action="refresh">새로고침</button><button data-action="logout">로그아웃</button></div>`:''}</div>`;
   app.innerHTML=`<p class="status" role="status">${escapeHtml(message)}</p>`+
-    (!session?loginPage({subtitle:'회원 · 포인트 · 게임 운영',title:'관리자 로그인',nameLabel:connectedMode?'관리자 이메일':'직원 계정',passwordLabel:'비밀번호',demo:connectedMode?'':`${demoAccount.name} / ${demoAccount.password}`}):
+    (!session?loginPage({subtitle:'회원 · 포인트 · 게임 운영',title:'관리자 로그인',nameLabel:'관리자 이메일',passwordLabel:'비밀번호'}):
       ({games:gamePage,templates:templatePage,points:pointPage,members:memberAdmin,accounts:accountPage})[tab]());
   app.querySelectorAll('[data-form="out"]').forEach(showPrizeFields);
 }
@@ -284,66 +274,40 @@ function positiveInteger(value,allowZero=false){
   return value!==null && String(value).trim()!=='' &&
     Number.isSafeInteger(Number(value)) && Number(value)>=(allowZero?0:1);
 }
-function record(member,kind,amount,reason,game=null){
-  data.ledger.push({member,kind,amount,reason,game,at:new Date().toISOString()});
-}
-function save(text){
-  localStorage.setItem(storageKey,JSON.stringify(data));
-  message=text;
-  render();
-}
 document.addEventListener('click',event=>{
   const button=event.target.closest('[data-action]');
   if(!button) return;
   const {action}=button.dataset;
-  if(connectedMode && remotePending) return;
-  if(action==='logout'){if(connectedMode){supabaseBackend.logout();pendingRequests.clear();} session=null;ledgerKind='';message='';render();return;}
+  if(remotePending) return;
+  if(action==='logout'){supabaseBackend.logout();pendingRequests.clear(); session=null;ledgerKind='';message='';render();return;}
   if(session?.role!=='admin') return;
   if(action==='tab'){tab=button.dataset.tab;ledgerKind='';message='';render();}
-  if(connectedMode && action==='refresh'){
+  if(action==='refresh'){
     return runRemote(async()=>{await refreshRemote();message='';render();});
   }
-  if(connectedMode && action==='member-detail'){
+  if(action==='member-detail'){
     return runRemote(async()=>{await refreshRemote(button.dataset.id);render();});
   }
-  if(connectedMode && action==='finish'){
+  if(action==='finish'){
     const values=new FormData();
     values.set('game',button.dataset.game);
-    return runRemote(()=>remoteSubmit('finish',values));
+    return runRemote(()=>remoteSubmit('finish',values),'게임을 정산하는 중…');
   }
-  if(action==='member-detail'){selectedMember=button.dataset.id;render();}
   if(action==='add-rank'){
     const rules=document.querySelector('#rules');
     rules.insertAdjacentHTML('beforeend',ruleRow(rules.children.length+1));
   }
-  if(action==='finish') updateData(()=>{
-    data=load();
-    const game=liveGames().find(item=>item.no===Number(button.dataset.game));
-    if(!game || !game.players.length || game.players.some(player=>player.rank===null)){
-      return fail('모든 참가자의 순위와 프라이즈를 확정한 뒤 종료하세요.');
-    }
-    for(const player of game.players){
-      if(player.prize>0) record(player.member,'지급',player.prize,
-        `#${game.no} ${game.name} ${player.rank}위`,game.no);
-    }
-    game.closed=true;
-    game.closedAt=new Date().toISOString();
-    save(`#${game.no} 게임을 종료하고 프라이즈를 지급했습니다.`);
-  });
+
 });
 
 app.addEventListener('change',event=>{
   if(event.target.form?.dataset.form==='issue-account' && event.target.name==='role'){
     setAccountFields(event.target.form);
   }
-  if(connectedMode && event.target.matches('[data-member-filter]')){
+  if(event.target.matches('[data-member-filter]')){
     const id=event.target.value;
     event.target.value=selectedMember;
     return runRemote(async()=>{await refreshRemote(id);render();});
-  }
-  if(event.target.matches('[data-member-filter]')){
-    selectedMember=event.target.value;
-    render();
   }
   if(event.target.matches('[data-ledger-filter]')){
     ledgerKind=event.target.value;
@@ -356,108 +320,11 @@ app.addEventListener('change',event=>{
   if(event.target.name==='rank') showPrizeFields(event.target.form);
 });
 
-function updateData(change){
-  if(navigator.locks){
-    navigator.locks.request(storageKey,change).catch(()=>fail('기록을 저장하지 못했습니다. 다시 시도해 주세요.'));
-  }else{
-    try { change(); }
-    catch { fail('기록을 저장하지 못했습니다. 다시 시도해 주세요.'); }
-  }
-}
-
 app.addEventListener('submit',event=>{
   event.preventDefault();
   const mode=event.target.dataset.form;
   const values=new FormData(event.target);
-  if(connectedMode) return runRemote(()=>remoteSubmit(mode,values));
-  if(mode==='login') submitForm(mode,values);
-  else if(session?.role==='admin') updateData(()=>submitForm(mode,values));
-});
-
-function submitForm(mode,values){
-  const get=name=>values.get(name);
-  data=load();
-
-  if(mode==='login'){
-    const name=get('name').trim();
-    const password=get('password');
-    if(name!==demoAccount.name || password!==demoAccount.password) return fail('계정 또는 비밀번호를 확인해 주세요.');
-    session={role:'admin'};
-    tab='points';
-    message='';
-    render();
-    return;
-  }
-  if(session?.role!=='admin') return;
-
-  if(mode==='adjust'){
-    const id=get('member');
-    const amount=Number(get('amount'));
-    const kind=get('kind');
-    if(!memberName(id) || !positiveInteger(get('amount')) || !adjustmentReasons[kind]?.includes(get('reason'))){
-      return fail('회원, 사유, 양의 포인트를 입력해 주세요.');
-    }
-    if(kind==='회수' && balance(id)<amount) return fail('회원 잔액을 초과해 회수할 수 없습니다.');
-    record(id,kind,kind==='회수'?-amount:amount,get('reason'));
-    selectedMember=id;
-    ledgerKind='';
-    save(`${memberName(id)} 회원의 포인트를 ${kind}했습니다.`);
-  }
-
-  if(mode==='template'){
-    const name=get('name').trim();
-    if(!name || data.templates.some(item=>item.name===name)){
-      return fail('기존과 다른 게임 이름을 입력해 주세요.');
-    }
-    const scores=values.getAll('score');
-    const prizes=values.getAll('prize');
-    if(!positiveInteger(get('buyIn'),true) || scores.some(value=>value.trim()==='' || !Number.isSafeInteger(Number(value))) ||
-        prizes.some(value=>value!=='' && !positiveInteger(value,true))){
-      return fail('점수는 정수, 바이인과 프라이즈는 0 이상의 정수를 입력해 주세요.');
-    }
-    data.templates.push({
-      id:`template-${Date.now()}`,name,buyIn:Number(get('buyIn')),
-      rules:scores.map((score,index)=>({score:Number(score),prize:prizes[index]===''?null:Number(prizes[index])}))
-    });
-    save('게임 종류를 등록했습니다.');
-  }
-
-  if(mode==='open'){
-    const template=data.templates.find(item=>item.id===get('template'));
-    if(!template) return fail('게임 종류를 선택해 주세요.');
-    const game={...structuredClone(template),no:data.nextGame++,closed:false,players:[]};
-    data.games.push(game);
-    save(`#${game.no} ${game.name} 게임을 생성했습니다.`);
-  }
-
-  if(mode==='buy'){
-    const game=liveGames().find(item=>item.no===Number(get('game')));
-    const id=get('member');
-    if(!game || !memberName(id)) return fail('진행 중인 게임과 회원을 선택해 주세요.');
-    if(game.players.some(player=>player.member===id)) return fail('이미 참가한 회원입니다.');
-    if(game.players.some(player=>player.rank!==null)) return fail('아웃 기록이 시작되어 참가를 마감했습니다.');
-    if(balance(id)<game.buyIn) return fail('바이인에 필요한 포인트가 부족합니다.');
-    game.players.push({member:id,rank:null,score:null,prize:null});
-    if(game.buyIn>0) record(id,'차감',-game.buyIn,`#${game.no} ${game.name} 바이인`,game.no);
-    save(`${memberName(id)} 회원의 참가를 등록했습니다.`);
-  }
-
-  if(mode==='out'){
-    const game=liveGames().find(item=>item.no===Number(get('game')));
-    const player=game?.players.find(item=>item.member===get('member') && item.rank===null);
-    const rank=Number(get('rank'));
-    if(!player || !positiveInteger(get('rank')) || rank>game.players.length ||
-        game.players.some(item=>item.rank===rank)) return fail('참가 회원과 사용 가능한 순위를 골라 주세요.');
-    const rule=game.rules[rank-1];
-    const prize=rule?.prize ?? (positiveInteger(get('prize'),true)?Number(get('prize')):null);
-    if(prize===null) return fail('프라이즈를 입력해 주세요. 지급이 없으면 0을 입력합니다.');
-    Object.assign(player,{rank,score:rule?.score ?? 0,prize});
-    save(`${memberName(player.member)} 회원의 ${rank}위를 확정했습니다. 프라이즈는 종료 시 지급됩니다.`);
-  }
-}
-
-window.addEventListener('storage',event=>{
-  if(!connectedMode && event.key===storageKey && session){data=load();render();}
+  return runRemote(()=>remoteSubmit(mode,values),mode==='login'?'로그인하는 중…':'변경 내용을 저장하는 중…');
 });
 
 render();
