@@ -178,7 +178,7 @@ function templatePage(){
         <label>바이인 P<input name="buyIn" type="number" min="0" step="1" required></label>
         ${data.entryManagement?entryLimitField():''}
         <div id="rules" class="stack">${ruleRow(1)}${ruleRow(2)}</div>
-        <p class="small">기본 프라이즈를 비우면 아웃을 기록할 때 입력합니다. 프라이즈가 없으면 0을 입력합니다.</p>
+        <p class="small">기본 프라이즈를 비우면 아웃 기록에서 0P가 자동으로 채워집니다.</p>
         <div class="row"><button type="button" data-action="add-rank">순위 추가</button>
         <button class="primary">템플릿 저장</button></div>
       </form>
@@ -187,7 +187,7 @@ function templatePage(){
       ${data.templates.map(template=>`<div class="heading"><h3>${escapeHtml(template.name)} · 바이인 ${points(template.buyIn)}${data.entryManagement?` · 최대 엔트리 ${entryLimitLabel(template.entryLimit)}`:''}</h3>
         <button type="button" class="danger" data-action="archive-template" data-template="${escapeHtml(template.id)}">종류 삭제</button></div>
         ${table(['순위','점수','프라이즈'],template.rules.map((rule,index)=>[
-          `${index+1}위`,format(rule.score),rule.prize===null?'아웃 시 입력':points(rule.prize)
+          `${index+1}위`,format(rule.score),rule.prize===null?'미설정 (기본 0P)':points(rule.prize)
         ]),'등록된 순위가 없습니다.')}`).join('') || '<p class="small">등록된 게임 종류가 없습니다.</p>'}
     </section>
   </div>`;
@@ -564,9 +564,9 @@ function showPrizeFields(form){
   const prize=game.rules[Number(form.elements.rank.value)-1]?.prize ?? null;
   form.elements.prize.readOnly=!allLedger && prize!==null;
   form.elements.prize.required=Boolean(allLedger) || prize===null;
-  form.elements.prize.value=prize ?? '';
+  form.elements.prize.value=prize ?? 0;
   form.querySelector('[data-prize-note]').textContent=prize===null
-    ?'기본 프라이즈가 없습니다. 지급할 포인트를 입력해 주세요.'
+    ?'기본 프라이즈가 없어 0P를 채웠습니다. 필요하면 수정할 수 있습니다.'
     :allLedger
       ?'템플릿 기본값을 불러왔습니다. 지급할 포인트로 변경할 수 있습니다.'
       :'템플릿 기본 프라이즈입니다. 수정하려면 6차 DB 업데이트를 적용해 주세요.';
