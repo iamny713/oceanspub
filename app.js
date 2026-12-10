@@ -120,7 +120,7 @@ function entryRegistration(running){
     ]),entrySelection.game)}</select></label>
     <label>등록 유형<select name="kind">${options(Object.entries(entryKinds),entrySelection.kind)}</select></label>
     ${memberPicker('회원')}
-    ${data.entryAmountOverride?`<label data-buy-amount-field>첫 바인 차감액 P
+    ${data.entryAmountOverride?`<label data-buy-amount-field><span data-entry-amount-label>차감액 P</span>
       <input name="entryAmount" type="number" min="0" step="1" required>
     </label>`:''}
     <p class="small" data-entry-note aria-live="polite"></p>
@@ -153,10 +153,11 @@ function updateEntryCharge(form,reset=false){
   if(!game) return;
   const kind=form.elements.kind.value;
   const input=form.elements.entryAmount;
-  const custom=Boolean(input && kind==='buy');
+  const custom=Boolean(input && (kind==='buy' || data.entryAmountOverride==='all'));
   if(input){
     input.closest('[data-buy-amount-field]').hidden=!custom;
     input.disabled=!custom || !form.elements.member.value;
+    form.querySelector('[data-entry-amount-label]').textContent=`${entryKinds[kind]} 차감액 P`;
     if(reset) input.value=game.buyIn;
   }
   const amount=custom?input.value:game.buyIn;
@@ -455,13 +456,13 @@ async function remoteSubmit(mode,values){
   }else if(mode==='entry'){
     const kind=get('kind');
     const payload={p_game:get('game'),p_member:get('member'),p_kind:kind};
-    if(data.entryAmountOverride && kind==='buy'){
+    if(data.entryAmountOverride && (kind==='buy' || data.entryAmountOverride==='all')){
       const amount=get('entryAmount');
-      if(!positiveInteger(amount,true)) throw new Error('첫 바인 차감액에는 0 이상의 정수를 입력해 주세요.');
+      if(!positiveInteger(amount,true)) throw new Error('차감액에는 0 이상의 정수를 입력해 주세요.');
       payload.p_amount=Number(amount);
     }
     await retryableRpc('oceans_register_game_entry',payload);
-    status=payload.p_amount===0?'무료 바인을 등록했습니다.':`${entryKinds[kind]}을 등록했습니다.`;
+    status=payload.p_amount===0?`무료 ${entryKinds[kind]}을 등록했습니다.`:`${entryKinds[kind]}을 등록했습니다.`;
   }else{
     const payload={p_action:mode};
     if(mode==='template'){
