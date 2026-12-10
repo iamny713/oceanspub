@@ -210,3 +210,5 @@ button.danger:hover { background: #ffe5e2; }
 
 .member-picker { display: grid; gap: 5px; }
 .hero .member-picker input { width: clamp(110px,18vw,170px); }
+
+[data-buy-amount-field][hidden] { display: none; }

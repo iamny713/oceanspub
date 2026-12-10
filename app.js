@@ -120,6 +120,9 @@ function entryRegistration(running){
     ]),entrySelection.game)}</select></label>
     <label>등록 유형<select name="kind">${options(Object.entries(entryKinds),entrySelection.kind)}</select></label>
     ${memberPicker('회원')}
+    ${data.entryAmountOverride?`<label data-buy-amount-field>첫 바인 차감액 P
+      <input name="entryAmount" type="number" min="0" step="1" required>
+    </label>`:''}
     <p class="small" data-entry-note aria-live="polite"></p>
     <button class="primary" data-register-entry>등록하고 포인트 차감</button>
   </form>`;
@@ -141,10 +144,29 @@ function updateEntryRegistration(form){
   filterMemberPicker(form.querySelector('[data-member-picker]'),eligible.map(member=>[
     member.id,`${member.name} · ${points(balance(member.id))}`
   ]));
-  form.querySelector('[data-entry-note]').textContent=available
-    ?`${entryKinds[kind]} ${points(game.buyIn)} 차감 · 남은 엔트리 ${entryLimitLabel(remaining)}`
-    :'남은 엔트리가 없습니다.';
   form.querySelector('[data-register-entry]').disabled=!eligible.length;
+  updateEntryCharge(form,true);
+}
+
+function updateEntryCharge(form,reset=false){
+  const game=liveGames().find(item=>item.no===Number(form.elements.game.value));
+  if(!game) return;
+  const kind=form.elements.kind.value;
+  const input=form.elements.entryAmount;
+  const custom=Boolean(input && kind==='buy');
+  if(input){
+    input.closest('[data-buy-amount-field]').hidden=!custom;
+    input.disabled=!custom || !form.elements.member.value;
+    if(reset) input.value=game.buyIn;
+  }
+  const amount=custom?input.value:game.buyIn;
+  const remaining=game.entryLimit==null?null:Math.max(0,game.entryLimit-game.entriesUsed);
+  const charge=amount===''?'차감액 입력':Number(amount)===0?'차감 없음':points(Number(amount))+' 차감';
+  form.querySelector('[data-entry-note]').textContent=kind!=='rebuy' && remaining===0
+    ?'남은 엔트리가 없습니다.'
+    :`${entryKinds[kind]} · ${charge} · 남은 엔트리 ${entryLimitLabel(remaining)}`;
+  form.querySelector('[data-register-entry]').textContent=amount!=='' && Number(amount)===0
+    ?`무료 ${entryKinds[kind]} 등록`:'등록하고 포인트 차감';
 }
 
 function templatePage(){
@@ -184,7 +206,8 @@ function gameCard(game){
       player.rank===null?'—':`${player.rank}위`,
       player.prize===null?'—':points(player.prize),
       ...(data.entryManagement?[Object.entries(entryKinds).filter(([key])=>player.entries?.[key])
-        .map(([key,label])=>`${label} ${player.entries[key]}회`).join(' · ') || '—']:[])
+        .map(([key,label])=>`${label} ${player.entries[key]}회`+
+          (key==='buy' && player.firstBuyAmount!=null?` (${points(player.firstBuyAmount)})`:'')).join(' · ') || '—']:[])
     ]),'참가 회원을 등록해 주세요.')}
     ${!game.closed && open.length?`<form class="stack" data-form="out">
       <input type="hidden" name="game" value="${game.no}">
@@ -431,8 +454,14 @@ async function remoteSubmit(mode,values){
     status='포인트를 처리했습니다.';
   }else if(mode==='entry'){
     const kind=get('kind');
-    await retryableRpc('oceans_register_game_entry',{p_game:get('game'),p_member:get('member'),p_kind:kind});
-    status=`${entryKinds[kind]}을 등록했습니다.`;
+    const payload={p_game:get('game'),p_member:get('member'),p_kind:kind};
+    if(data.entryAmountOverride && kind==='buy'){
+      const amount=get('entryAmount');
+      if(!positiveInteger(amount,true)) throw new Error('첫 바인 차감액에는 0 이상의 정수를 입력해 주세요.');
+      payload.p_amount=Number(amount);
+    }
+    await retryableRpc('oceans_register_game_entry',payload);
+    status=payload.p_amount===0?'무료 바인을 등록했습니다.':`${entryKinds[kind]}을 등록했습니다.`;
   }else{
     const payload={p_action:mode};
     if(mode==='template'){
@@ -560,7 +589,13 @@ document.addEventListener('click',event=>{
 });
 
 app.addEventListener('input',event=>{
-  if(event.target.matches('[data-member-search]')) filterMemberPicker(event.target.closest('[data-member-picker]'));
+  const form=event.target.form;
+  if(event.target.matches('[data-member-search]')){
+    const previous=form?.elements.member?.value;
+    filterMemberPicker(event.target.closest('[data-member-picker]'));
+    if(form?.dataset.form==='entry' && previous!==form.elements.member.value) updateEntryCharge(form,true);
+  }
+  if(form?.dataset.form==='entry' && event.target.name==='entryAmount') updateEntryCharge(form);
 });
 
 app.addEventListener('change',event=>{
@@ -592,8 +627,9 @@ app.addEventListener('change',event=>{
     render();
     app.querySelector('[data-ledger-filter]')?.focus();
   }
-  if(event.target.form?.dataset.form==='entry' && ['game','kind'].includes(event.target.name)){
-    updateEntryRegistration(event.target.form);
+  if(event.target.form?.dataset.form==='entry'){
+    if(['game','kind'].includes(event.target.name)) updateEntryRegistration(event.target.form);
+    if(event.target.name==='member') updateEntryCharge(event.target.form,true);
   }
   if(event.target.name==='template' && data.entryManagement){
     const template=data.templates.find(item=>item.id===event.target.value);
