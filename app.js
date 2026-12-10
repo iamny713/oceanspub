@@ -3,7 +3,9 @@
 const demoAccount={name:'manager',password:'123456'};
 let session=null;
 let tab='points';
-let selectedMember=data.members[0].id;
+let selectedMember=data.members[0]?.id;
+let remotePending=false;
+const pendingRequests=new Map();
 const liveGames=()=>data.games.filter(game=>!game.closed);
 const adjustmentReasons={발급:['결제','미션 달성','운영 보상','기타'],회수:['오발급 정정','환불','기타']};
 const memberOptions=selected=>options(data.members.map(member=>[
@@ -11,6 +13,7 @@ const memberOptions=selected=>options(data.members.map(member=>[
 ]),selected);
 
 function pointPage(){
+  if(!data.members.length) return `<h1>포인트 관리</h1><p>계정 발급 메뉴에서 회원을 먼저 등록해 주세요.</p>`;
   const entries=data.ledger.filter(item=>item.member===selectedMember);
   return `<div class="page-title"><h1>포인트 관리</h1><p>회원별 포인트 잔액과 거래 내역을 확인하고, 발급 또는 회수를 처리합니다.</p></div>
     <div class="work-grid">
@@ -138,6 +141,122 @@ function memberAdmin(){
   </div>`;
 }
 
+function accountPage(){
+  return `<h1>계정 발급</h1><section class="panel">
+    <form class="stack" data-form="issue-account">
+      <label>계정 유형<select name="role"><option value="member">회원</option><option value="admin">관리자</option></select></label>
+      <label><span data-account-name>닉네임</span><input name="name" maxlength="40" autocomplete="off" required></label>
+      <label><span data-account-password>6자리 숫자 비밀번호</span>
+        <input name="password" type="password" inputmode="numeric" pattern="[0-9]{6}" autocomplete="new-password" required></label>
+      <button class="primary">계정 발급</button>
+    </form>
+  </section>`;
+}
+
+function setAccountFields(form){
+  const isMember=form.elements.role.value==='member';
+  form.querySelector('[data-account-name]').textContent=isMember?'닉네임':'관리자 이메일';
+  form.querySelector('[data-account-password]').textContent=isMember?'6자리 숫자 비밀번호':'비밀번호 (12자 이상)';
+  const name=form.elements.name;
+  const password=form.elements.password;
+  name.type=isMember?'text':'email';
+  name.maxLength=isMember?40:254;
+  password.minLength=isMember?6:12;
+  password.maxLength=isMember?6:72;
+  password.inputMode=isMember?'numeric':'text';
+  if(isMember) password.pattern='[0-9]{6}';
+  else password.removeAttribute('pattern');
+  name.value='';
+  password.value='';
+}
+
+async function refreshRemote(member=selectedMember){
+  const next=await supabaseBackend.rpc('oceans_snapshot');
+  const id=next.members.some(item=>item.id===member)?member:next.members[0]?.id;
+  if(id) next.ledger=await supabaseBackend.rpc('oceans_ledger',{p_member:id});
+  data=next;
+  selectedMember=id;
+}
+
+async function runRemote(operation){
+  if(remotePending) return;
+  remotePending=true;
+  try { await operation(); }
+  catch(error){ fail(error.message || '연결을 확인하고 다시 시도해 주세요.'); }
+  finally { remotePending=false; }
+}
+
+async function retryableRpc(name,payload){
+  const draft=JSON.stringify([name,payload]);
+  if(!pendingRequests.has(draft)) pendingRequests.set(draft,crypto.randomUUID());
+  try{
+    const result=await supabaseBackend.rpc(name,{...payload,p_request_id:pendingRequests.get(draft)});
+    pendingRequests.delete(draft);
+    return result;
+  }catch(error){
+    // An HTTP error confirms rejection. A lost response can hide a committed write.
+    if(error.status && error.status < 500) pendingRequests.delete(draft);
+    throw error;
+  }
+}
+
+async function remoteSubmit(mode,values){
+  const get=name=>values.get(name);
+  if(mode==='login'){
+    try{
+      data=await supabaseBackend.login(get('name'),get('password'),'admin');
+      await refreshRemote(data.members[0]?.id);
+    }catch(error){
+      supabaseBackend.logout();
+      throw error;
+    }
+    session={role:'admin'};
+    tab='points';
+    message='';
+    render();
+    return;
+  }
+  if(!session) return;
+  let nextMember=selectedMember;
+  let status='게임 변경 사항을 저장했습니다.';
+  if(mode==='issue-account'){
+    const issued=await supabaseBackend.issueAccount({role:get('role'),name:get('name'),password:get('password')});
+    status=`${issued.name} ${issued.role==='admin'?'관리자':'회원'} 계정을 발급했습니다.`;
+  }else if(mode==='adjust'){
+    const kind=get('kind');
+    if(!positiveInteger(get('amount')) || !adjustmentReasons[kind]?.includes(get('reason'))){
+      throw new Error('회원, 사유, 양의 포인트를 입력해 주세요.');
+    }
+    const payload={p_member_id:get('member'),p_kind:kind==='회수'?'revoke':'issue',
+      p_points:Number(get('amount')),p_reason:get('reason')};
+    await retryableRpc('adjust_member_points',payload);
+    nextMember=payload.p_member_id;
+    status='포인트를 처리했습니다.';
+  }else{
+    const payload={p_action:mode};
+    if(mode==='template'){
+      const prizes=values.getAll('prize');
+      Object.assign(payload,{p_name:get('name'),p_buy_in:Number(get('buyIn')),
+        p_rules:values.getAll('score').map((score,index)=>({score:Number(score),prize:prizes[index]===''?null:Number(prizes[index])}))});
+    }
+    if(mode==='open') payload.p_template=get('template');
+    if(get('game')) payload.p_game=get('game');
+    if(get('member')) payload.p_member=get('member');
+    if(mode==='out'){
+      payload.p_rank=Number(get('rank'));
+      payload.p_prize=get('prize')===''?null:Number(get('prize'));
+    }
+    if(mode==='open') await retryableRpc('oceans_game_command',payload);
+    else await supabaseBackend.rpc('oceans_game_command',payload);
+  }
+  // The write has completed. Clear the form even if the follow-up read fails.
+  message=status;
+  try { await refreshRemote(nextMember); }
+  catch { message+= ' 목록을 갱신하려면 새로고침 버튼을 눌러 주세요.'; }
+  ledgerKind='';
+  render();
+}
+
 function showPrizeFields(form){
   const game=data.games.find(item=>item.no===Number(form.elements.game.value));
   const prize=game.rules[Number(form.elements.rank.value)-1]?.prize ?? null;
@@ -152,12 +271,12 @@ function showPrizeFields(form){
 function render(){
   header.innerHTML=`<div class="topbar"><span class="brand">OCEANS <span>PUB</span></span>
     ${session?`<nav aria-label="주 메뉴">${[
-      ['points','포인트 관리'],['games','게임 진행'],['templates','게임 종류'],['members','회원 관리']
+      ['points','포인트 관리'],['games','게임 진행'],['templates','게임 종류'],['members','회원 관리'],...(connectedMode?[['accounts','계정 발급']]:[])
     ].map(([id,label])=>`<button data-action="tab" data-tab="${id}" aria-current="${tab===id}">${label}</button>`).join('')}</nav>
-      <div class="account"><span>관리자</span><button data-action="logout">로그아웃</button></div>`:''}</div>`;
+      <div class="account"><span>관리자</span>${connectedMode?'<button data-action="refresh">새로고침</button>':''}<button data-action="logout">로그아웃</button></div>`:''}</div>`;
   app.innerHTML=`<p class="status" role="status">${escapeHtml(message)}</p>`+
-    (!session?loginPage({subtitle:'회원 · 포인트 · 게임 운영',title:'관리자 로그인',nameLabel:'직원 계정',passwordLabel:'비밀번호',demo:`${demoAccount.name} / ${demoAccount.password}`}):
-      ({games:gamePage,templates:templatePage,points:pointPage,members:memberAdmin})[tab]());
+    (!session?loginPage({subtitle:'회원 · 포인트 · 게임 운영',title:'관리자 로그인',nameLabel:connectedMode?'관리자 이메일':'직원 계정',passwordLabel:'비밀번호',demo:connectedMode?'':`${demoAccount.name} / ${demoAccount.password}`}):
+      ({games:gamePage,templates:templatePage,points:pointPage,members:memberAdmin,accounts:accountPage})[tab]());
   app.querySelectorAll('[data-form="out"]').forEach(showPrizeFields);
 }
 
@@ -177,9 +296,21 @@ document.addEventListener('click',event=>{
   const button=event.target.closest('[data-action]');
   if(!button) return;
   const {action}=button.dataset;
-  if(action==='logout'){session=null;ledgerKind='';message='';render();return;}
+  if(connectedMode && remotePending) return;
+  if(action==='logout'){if(connectedMode){supabaseBackend.logout();pendingRequests.clear();} session=null;ledgerKind='';message='';render();return;}
   if(session?.role!=='admin') return;
   if(action==='tab'){tab=button.dataset.tab;ledgerKind='';message='';render();}
+  if(connectedMode && action==='refresh'){
+    return runRemote(async()=>{await refreshRemote();message='';render();});
+  }
+  if(connectedMode && action==='member-detail'){
+    return runRemote(async()=>{await refreshRemote(button.dataset.id);render();});
+  }
+  if(connectedMode && action==='finish'){
+    const values=new FormData();
+    values.set('game',button.dataset.game);
+    return runRemote(()=>remoteSubmit('finish',values));
+  }
   if(action==='member-detail'){selectedMember=button.dataset.id;render();}
   if(action==='add-rank'){
     const rules=document.querySelector('#rules');
@@ -202,6 +333,14 @@ document.addEventListener('click',event=>{
 });
 
 app.addEventListener('change',event=>{
+  if(event.target.form?.dataset.form==='issue-account' && event.target.name==='role'){
+    setAccountFields(event.target.form);
+  }
+  if(connectedMode && event.target.matches('[data-member-filter]')){
+    const id=event.target.value;
+    event.target.value=selectedMember;
+    return runRemote(async()=>{await refreshRemote(id);render();});
+  }
   if(event.target.matches('[data-member-filter]')){
     selectedMember=event.target.value;
     render();
@@ -230,6 +369,7 @@ app.addEventListener('submit',event=>{
   event.preventDefault();
   const mode=event.target.dataset.form;
   const values=new FormData(event.target);
+  if(connectedMode) return runRemote(()=>remoteSubmit(mode,values));
   if(mode==='login') submitForm(mode,values);
   else if(session?.role==='admin') updateData(()=>submitForm(mode,values));
 });
@@ -317,7 +457,7 @@ function submitForm(mode,values){
 }
 
 window.addEventListener('storage',event=>{
-  if(event.key===storageKey && session){data=load();render();}
+  if(!connectedMode && event.key===storageKey && session){data=load();render();}
 });
 
 render();

@@ -56,7 +56,7 @@ function load(){
   }
   return saved;
 }
-let data=load();
+let data=connectedMode?{members:[],ledger:[],templates:[],games:[],achievements:[]}:load();
 let ledgerKind='';
 let message='';
 const app=document.querySelector('#app');
@@ -79,7 +79,7 @@ function transactionTime(value){
   return `<time class="small" datetime="${date.toISOString()}">${transactionClock.format(date)}</time>`;
 }
 const memberName=id=>data.members.find(member=>member.id===id)?.name ?? '';
-const balance=id=>data.ledger.filter(item=>item.member===id)
+const balance=id=>data.members.find(member=>member.id===id)?.balance ?? data.ledger.filter(item=>item.member===id)
   .reduce((total,item)=>total+item.amount,0);
 const options=(items,selected)=>items.map(([id,label])=>
   `<option value="${escapeHtml(id)}"${String(id)===String(selected)?' selected':''}>${escapeHtml(label)}</option>`).join('');
@@ -95,7 +95,7 @@ const pointKinds=['발급','지급','차감','회수'];
 function ledgerView(id){
   const entries=data.ledger.filter(item=>item.member===id);
   let running=0;
-  const rows=entries.map(item=>({item,running:running+=item.amount}));
+  const rows=entries.map(item=>({item,running:item.balanceAfter ?? (running+=item.amount)}));
   return table(['처리 시각 (KST)','구분','사유','변동','처리 후 잔액'],
     rows.reverse().filter(({item})=>!ledgerKind || item.kind===ledgerKind).map(({item,running})=>[
       transactionTime(item.at),
