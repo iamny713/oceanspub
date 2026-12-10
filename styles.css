@@ -126,7 +126,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .rules { display: grid; grid-template-columns: 2.3rem 1fr 1fr; gap: 8px; align-items: end; }
 .rules strong { align-self: center; }
 [data-form="out"] { margin: 12px 0; border-top: 1px solid var(--line); padding-top: 14px; }
-[data-action="finish"] { margin-top: 8px; }
+.game-actions { margin-top: 8px; }
 .login {
   max-width: 860px;
   margin: min(7vh,65px) auto 0;
@@ -200,3 +200,10 @@ tbody tr:last-child td { border-bottom: 0; }
 @media (prefers-reduced-motion: reduce) {
   .request-spinner { animation: none; }
 }
+
+button.danger {
+  color: #9e3131;
+  background: #fff4f3;
+  border-color: #efc7c4;
+}
+button.danger:hover { background: #ffe5e2; }

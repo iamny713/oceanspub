@@ -32,19 +32,31 @@ function render(){
     }));
 }
 
+async function showMember(snapshot){
+  const activeSession=supabaseBackend.sessionId();
+  const id=snapshot.members[0]?.id;
+  if(!id) throw new Error('등록된 회원을 찾을 수 없습니다.');
+  snapshot.ledger=await supabaseBackend.rpc('oceans_ledger',{p_member:id});
+  if(!activeSession || activeSession!==supabaseBackend.sessionId()) throw new Error('다시 로그인해 주세요.');
+  data=snapshot;
+  memberId=id;
+  message='';
+  render();
+}
+
+function resetMember(){
+  memberId=null;
+  ledgerKind='';
+  message='';
+  render();
+}
+
 app.addEventListener('submit',event=>{
   event.preventDefault();
   const values=new FormData(event.target);
   return runRemote(async()=>{
     try{
-      const snapshot=await supabaseBackend.login(values.get('name'),values.get('password'),'member');
-      const id=snapshot.members[0]?.id;
-      if(!id) throw new Error('등록된 회원을 찾을 수 없습니다.');
-      snapshot.ledger=await supabaseBackend.rpc('oceans_ledger',{p_member:id});
-      data=snapshot;
-      memberId=id;
-      message='';
-      render();
+      await showMember(await supabaseBackend.login(values.get('name'),values.get('password')));
     }catch(error){
       supabaseBackend.logout();
       throw error;
@@ -55,20 +67,11 @@ app.addEventListener('submit',event=>{
 header.addEventListener('click',event=>{
   if(remotePending) return;
   if(memberId && event.target.closest('[data-action="refresh"]')){
-    return runRemote(async()=>{
-      const snapshot=await supabaseBackend.rpc('oceans_snapshot');
-      snapshot.ledger=await supabaseBackend.rpc('oceans_ledger',{p_member:memberId});
-      data=snapshot;
-      message='';
-      render();
-    });
+    return runRemote(async()=>showMember(await supabaseBackend.rpc('oceans_snapshot')));
   }
   if(!event.target.closest('[data-action="logout"]')) return;
   supabaseBackend.logout();
-  memberId=null;
-  ledgerKind='';
-  message='';
-  render();
+  resetMember();
 });
 
 app.addEventListener('change',event=>{
@@ -78,4 +81,8 @@ app.addEventListener('change',event=>{
   app.querySelector('[data-ledger-filter]')?.focus();
 });
 
+supabaseBackend.onSessionEnded(resetMember);
 render();
+if(supabaseBackend.hasSession()){
+  void runRemote(async()=>showMember(await supabaseBackend.restore()),'로그인 상태를 확인하는 중…');
+}

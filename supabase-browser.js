@@ -3,15 +3,49 @@
 const supabaseBackend = (() => {
   const url = 'https://ozwqcvtogxvwzmzovqey.supabase.co';
   const key = 'sb_publishable_DLwonL82oPmnGHP9wing6g_8e0YuLCO';
-  let token = '';
-  let refreshToken = '';
-  let expiresAt = 0;
+  const role = document.body.dataset.view;
+  const storageKey = `oceanspub.auth.${role}.v1`;
+  let session = readStored();
+  let persisted = Boolean(session);
   let refreshing;
+  let onEnded;
 
-  function setSession(result){
-    token=result.access_token;
-    refreshToken=result.refresh_token;
-    expiresAt=Date.now()+result.expires_in*1000;
+  function readStored(){
+    try{
+      const stored=JSON.parse(localStorage.getItem(storageKey) || 'null');
+      return stored?.id && stored?.token && stored?.refreshToken &&
+        Number.isFinite(stored.expiresAt)?stored:null;
+    }catch{return null;}
+  }
+
+  function persist(){
+    try{
+      localStorage.setItem(storageKey,JSON.stringify(session));
+      persisted=true;
+    }catch{persisted=false;}
+  }
+
+  function clear(){
+    if(session && readStored()?.id===session.id){
+      try{localStorage.removeItem(storageKey);}catch{/* Storage may be unavailable. */}
+    }
+    session=null;
+    persisted=false;
+  }
+
+  function endSession(){
+    clear();
+    onEnded?.();
+  }
+
+  window.addEventListener('storage',event=>{
+    if((event.key===storageKey || event.key===null) && persisted &&
+      session && readStored()?.id!==session.id) endSession();
+  });
+
+  function toSession(result,id){
+    return {id,token:result.access_token,refreshToken:result.refresh_token,
+      expiresAt:Date.now()+result.expires_in*1000};
   }
 
   async function request(path,body,authorization){
@@ -22,24 +56,82 @@ const supabaseBackend = (() => {
     if(!response.ok){
       const error=new Error(result?.message || result?.msg || 'Supabase 요청에 실패했습니다.');
       error.status=response.status;
+      error.code=result?.code;
       throw error;
     }
     return result;
   }
 
-  async function accessToken(){
-    if(token && Date.now()+30000 < expiresAt) return token;
-    if(!refreshToken) throw new Error('다시 로그인해 주세요.');
-    refreshing ??= request('/auth/v1/token?grant_type=refresh_token',{refresh_token:refreshToken})
-      .then(result=>{setSession(result);return token;}).finally(()=>{refreshing=null;});
+  function currentSession(){
+    if(session && persisted){
+      const stored=readStored();
+      if(stored?.id!==session.id) endSession();
+      else session=stored;
+    }
+    if(!session) throw new Error('다시 로그인해 주세요.');
+    return session;
+  }
+
+  async function renew(rejectedToken){
+    const active=currentSession();
+    if(active.token!==rejectedToken && Date.now()+30000 < active.expiresAt) return active.token;
+    try{
+      const result=await request('/auth/v1/token?grant_type=refresh_token',{refresh_token:active.refreshToken});
+      const current=currentSession();
+      if(current.id!==active.id) throw new Error('다시 로그인해 주세요.');
+      // If another tab refreshed without Web Locks, keep its issued token.
+      if(current.refreshToken!==active.refreshToken) return current.token;
+      session=toSession(result,active.id);
+      if(persisted) persist();
+      return session.token;
+    }catch(error){
+      if(error.status===400 || error.status===401 || error.status===403){
+        const stored=readStored();
+        if(session?.id===active.id && stored?.id===active.id && stored.refreshToken!==active.refreshToken){
+          session=stored;
+          return stored.token;
+        }
+        if(session?.id===active.id) endSession();
+        throw new Error('로그인이 만료됐습니다. 다시 로그인해 주세요.');
+      }
+      throw error;
+    }
+  }
+
+  async function accessToken(rejectedToken){
+    const active=currentSession();
+    if(active.token!==rejectedToken && Date.now()+30000 < active.expiresAt) return active.token;
+    refreshing ??= (navigator.locks
+      ?navigator.locks.request(storageKey,()=>renew(rejectedToken))
+      :renew(rejectedToken)).finally(()=>{refreshing=null;});
     return refreshing;
   }
 
-  async function rpc(name,body={}){
-    return request('/rest/v1/rpc/'+name,body,await accessToken());
+  async function authorizedRequest(path,body){
+    const token=await accessToken();
+    try{return await request(path,body,token);}
+    catch(error){
+      if(error.status!==401) throw error;
+      return request(path,body,await accessToken(token));
+    }
   }
 
-  async function login(name,password,role){
+  function rpc(name,body={}){
+    return authorizedRequest('/rest/v1/rpc/'+name,body);
+  }
+
+  async function restore(){
+    const id=currentSession().id;
+    if(await rpc('oceans_account_role')!==role){
+      endSession();
+      throw new Error('이 화면에서 사용할 수 없는 계정입니다.');
+    }
+    const snapshot=await rpc('oceans_snapshot');
+    if(currentSession().id!==id) throw new Error('다시 로그인해 주세요.');
+    return snapshot;
+  }
+
+  async function login(name,password){
     let email=name.trim().toLowerCase();
     if(role==='member'){
       const data=new TextEncoder().encode(name.trim().normalize('NFC'));
@@ -47,10 +139,13 @@ const supabaseBackend = (() => {
       const id=Array.from(digest.slice(0,24),byte=>byte.toString(16).padStart(2,'0')).join('');
       email=`m-${id}@members.oceanspub.example`;
     }
-    setSession(await request('/auth/v1/token?grant_type=password',{email,password}));
+    const result=await request('/auth/v1/token?grant_type=password',{email,password});
+    clear();
+    session=toSession(result,crypto.randomUUID());
     try{
-      if(await rpc('oceans_account_role')!==role) throw new Error('이 화면에서 사용할 수 없는 계정입니다.');
-      return await rpc('oceans_snapshot');
+      const snapshot=await restore();
+      persist();
+      return snapshot;
     }catch(error){
       logout();
       throw error;
@@ -58,14 +153,17 @@ const supabaseBackend = (() => {
   }
 
   function logout(){
-    if(token) void request('/auth/v1/logout?scope=local',{},token).catch(()=>{});
-    token='';
-    refreshToken='';
-    expiresAt=0;
+    const stored=readStored();
+    const active=stored?.id===session?.id?stored:session;
+    clear();
+    if(active) void request('/auth/v1/logout?scope=local',{},active.token).catch(()=>{});
   }
 
   return {
-    login,logout,rpc,
-    async issueAccount(body){return request('/functions/v1/issue-account',body,await accessToken());}
+    login,logout,rpc,restore,
+    hasSession:()=>Boolean(session),
+    sessionId:()=>session?.id,
+    onSessionEnded(callback){onEnded=callback;},
+    issueAccount(body){return authorizedRequest('/functions/v1/issue-account',body);}
   };
 })();

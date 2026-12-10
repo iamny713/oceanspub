@@ -61,7 +61,8 @@ function templatePage(){
       </form>
     </section>
     <section class="panel"><h2>등록된 게임 종류</h2>
-      ${data.templates.map(template=>`<h3>${escapeHtml(template.name)} · 바이인 ${points(template.buyIn)}</h3>
+      ${data.templates.map(template=>`<div class="heading"><h3>${escapeHtml(template.name)} · 바이인 ${points(template.buyIn)}</h3>
+        <button type="button" class="danger" data-action="archive-template" data-template="${escapeHtml(template.id)}">종류 삭제</button></div>
         ${table(['순위','점수','프라이즈'],template.rules.map((rule,index)=>[
           `${index+1}위`,format(rule.score),rule.prize===null?'아웃 시 입력':points(rule.prize)
         ]),'등록된 순위가 없습니다.')}`).join('') || '<p class="small">등록된 게임 종류가 없습니다.</p>'}
@@ -92,8 +93,11 @@ function gameCard(game){
       <small data-prize-note></small>
       <button class="primary">아웃 기록</button>
     </form>`:''}
-    ${!game.closed?`<button type="button" data-action="finish" data-game="${game.no}"
-      ${!game.players.length || open.length?'disabled':''}>게임 종료 · 포인트 지급</button>`:''}
+    ${!game.closed?`<div class="row game-actions">
+      <button type="button" data-action="finish" data-game="${game.no}"
+        ${!game.players.length || open.length?'disabled':''}>게임 종료 · 포인트 지급</button>
+      <button type="button" class="danger" data-action="cancel-game" data-game="${game.no}">게임 삭제</button>
+    </div>`:''}
   </section>`;
 }
 
@@ -168,12 +172,49 @@ function setAccountFields(form){
   password.value='';
 }
 
-async function refreshRemote(member=selectedMember){
-  const next=await supabaseBackend.rpc('oceans_snapshot');
+async function applySnapshot(next,member=selectedMember){
+  const activeSession=supabaseBackend.sessionId();
   const id=next.members.some(item=>item.id===member)?member:next.members[0]?.id;
   if(id) next.ledger=await supabaseBackend.rpc('oceans_ledger',{p_member:id});
+  if(!activeSession || activeSession!==supabaseBackend.sessionId()) throw new Error('다시 로그인해 주세요.');
   data=next;
   selectedMember=id;
+}
+
+async function refreshRemote(member=selectedMember){
+  await applySnapshot(await supabaseBackend.rpc('oceans_snapshot'),member);
+}
+
+function resetAdmin(){
+  session=null;
+  pendingRequests.clear();
+  selectedMember=undefined;
+  ledgerKind='';
+  message='';
+  render();
+}
+
+async function signInAdmin(snapshot){
+  await applySnapshot(snapshot);
+  session={role:'admin'};
+  tab='points';
+  message='';
+  render();
+}
+
+async function deleteGameItem(rpc,payload,collection,field,id,status){
+  try{
+    await supabaseBackend.rpc(rpc,payload);
+  }catch(error){
+    if(error.code==='PGRST202') throw new Error('Supabase에 게임 삭제 DB 업데이트를 먼저 적용해 주세요.');
+    throw error;
+  }
+  message=status;
+  // Remove stale actions even if the next fetch fails after a successful write.
+  data[collection]=data[collection].filter(item=>item[field]!==id);
+  try { await refreshRemote(); }
+  catch { message+=' 최신 내역은 새로고침 후 확인해 주세요.'; }
+  render();
 }
 
 async function retryableRpc(name,payload){
@@ -194,16 +235,11 @@ async function remoteSubmit(mode,values){
   const get=name=>values.get(name);
   if(mode==='login'){
     try{
-      data=await supabaseBackend.login(get('name'),get('password'),'admin');
-      await refreshRemote(data.members[0]?.id);
+      await signInAdmin(await supabaseBackend.login(get('name'),get('password')));
     }catch(error){
       supabaseBackend.logout();
       throw error;
     }
-    session={role:'admin'};
-    tab='points';
-    message='';
-    render();
     return;
   }
   if(!session) return;
@@ -279,7 +315,7 @@ document.addEventListener('click',event=>{
   if(!button) return;
   const {action}=button.dataset;
   if(remotePending) return;
-  if(action==='logout'){supabaseBackend.logout();pendingRequests.clear(); session=null;ledgerKind='';message='';render();return;}
+  if(action==='logout'){supabaseBackend.logout();resetAdmin();return;}
   if(session?.role!=='admin') return;
   if(action==='tab'){tab=button.dataset.tab;ledgerKind='';message='';render();}
   if(action==='refresh'){
@@ -287,6 +323,20 @@ document.addEventListener('click',event=>{
   }
   if(action==='member-detail'){
     return runRemote(async()=>{await refreshRemote(button.dataset.id);render();});
+  }
+  if(action==='cancel-game'){
+    const game=liveGames().find(item=>item.no===Number(button.dataset.game));
+    if(!game) return;
+    const refund=game.buyIn>0 && game.players.length?' 참가자의 바이인은 반환됩니다.':'';
+    if(!window.confirm(`#${game.no} ${game.name} 게임을 삭제할까요?${refund}`)) return;
+    return runRemote(()=>deleteGameItem('oceans_cancel_game',{p_game:game.no},'games','no',
+      game.no,`#${game.no} 게임을 삭제했습니다.`),'게임을 삭제하는 중…');
+  }
+  if(action==='archive-template'){
+    const template=data.templates.find(item=>item.id===button.dataset.template);
+    if(!template || !window.confirm(`${template.name} 종류를 삭제할까요? 기존 게임 기록은 보존됩니다.`)) return;
+    return runRemote(()=>deleteGameItem('oceans_archive_template',{p_template:template.id},'templates','id',
+      template.id,`${template.name} 종류를 삭제했습니다.`),'게임 종류를 삭제하는 중…');
   }
   if(action==='finish'){
     const values=new FormData();
@@ -327,4 +377,8 @@ app.addEventListener('submit',event=>{
   return runRemote(()=>remoteSubmit(mode,values),mode==='login'?'로그인하는 중…':'변경 내용을 저장하는 중…');
 });
 
+supabaseBackend.onSessionEnded(resetAdmin);
 render();
+if(supabaseBackend.hasSession()){
+  void runRemote(async()=>signInAdmin(await supabaseBackend.restore()),'로그인 상태를 확인하는 중…');
+}
