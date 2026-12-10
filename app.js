@@ -4,7 +4,6 @@ const demoAccount={name:'manager',password:'123456'};
 let session=null;
 let tab='points';
 let selectedMember=data.members[0].id;
-const buyInValue=value=>`${points(value)} (${won(value)})`;
 const liveGames=()=>data.games.filter(game=>!game.closed);
 const adjustmentReasons={발급:['결제','미션 달성','운영 보상','기타'],회수:['오발급 정정','환불','기타']};
 const memberOptions=selected=>options(data.members.map(member=>[
@@ -19,7 +18,7 @@ function pointPage(){
     <section class="panel hero"><div class="heading">
       <div><h2>${escapeHtml(memberName(selectedMember))}</h2><p class="small">현재 사용 가능 잔액</p></div>
       <label>조회 회원<select data-member-filter>${options(data.members.map(member=>[member.id,member.name]),selectedMember)}</select></label>
-    </div><div class="balance">${points(balance(selectedMember))}</div><p class="small">${won(balance(selectedMember))} 상당 · ${pointRate()}</p></section>
+    </div><div class="balance">${points(balance(selectedMember))}</div></section>
     <div class="stats four">${pointKinds.map(kind=>stat('누적 '+kind,points(Math.abs(
       entries.filter(item=>item.kind===kind).reduce((sum,item)=>sum+item.amount,0)
     )))).join('')}</div>
@@ -61,7 +60,7 @@ function templatePage(){
       </form>
     </section>
     <section class="panel"><h2>등록된 게임 종류</h2>
-      ${data.templates.map(template=>`<h3>${escapeHtml(template.name)} · 바이인 ${buyInValue(template.buyIn)}</h3>
+      ${data.templates.map(template=>`<h3>${escapeHtml(template.name)} · 바이인 ${points(template.buyIn)}</h3>
         ${table(['순위','점수','프라이즈'],template.rules.map((rule,index)=>[
           `${index+1}위`,format(rule.score),rule.prize===null?'아웃 시 입력':points(rule.prize)
         ]),'등록된 순위가 없습니다.')}`).join('')}
@@ -76,7 +75,7 @@ function gameCard(game){
   return `<section class="panel">
     <h2>#${game.no} ${escapeHtml(game.name)}</h2>
     <p><span class="badge">${game.closed?'종료':game.players.length?'진행 중':'참가 접수'}</span>
-    바이인 ${buyInValue(game.buyIn)} · 참가 ${game.players.length}명</p>
+    바이인 ${points(game.buyIn)} · 참가 ${game.players.length}명</p>
     ${table(['회원','상태','순위','프라이즈'],game.players.map(player=>[
       escapeHtml(memberName(player.member)),player.rank===null?'참가 중':'아웃 기록',
       player.rank===null?'—':`${player.rank}위`,
@@ -105,7 +104,7 @@ function gamePage(){
     <section class="panel"><h2>게임 열기</h2>
       <form class="stack" data-form="open">
         <label>게임 종류<select name="template">${options(data.templates.map(item=>[
-          item.id,`${item.name} · ${buyInValue(item.buyIn)}`
+          item.id,`${item.name} · ${points(item.buyIn)}`
         ]))}</select></label>
         <button class="primary">새 게임 생성</button>
       </form>
@@ -115,7 +114,7 @@ function gamePage(){
       ${accepting.length?`<form class="stack" data-form="buy">
         <label>회원<select name="member">${memberOptions()}</select></label>
         <label>게임 번호<select name="game">${options(accepting.map(game=>[
-          game.no,`#${game.no} ${game.name} · ${buyInValue(game.buyIn)}`
+          game.no,`#${game.no} ${game.name} · ${points(game.buyIn)}`
         ]))}</select></label><button class="primary">등록하고 포인트 차감</button>
       </form>`:'<p class="small">참가 접수 중인 게임이 없습니다.</p>'}
     </section>

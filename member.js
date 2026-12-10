@@ -10,7 +10,7 @@ function memberPage(){
   const awards=data.achievements.filter(item=>item.member===id);
   return `
     <section class="panel hero"><h1>${escapeHtml(memberName(id))}님의 포인트</h1>
-      <p class="small">현재 사용 가능 잔액</p><div class="balance">${points(balance(id))}</div><p class="small">${won(balance(id))} 상당 · ${pointRate()}</p>
+      <p class="small">현재 사용 가능 잔액</p><div class="balance">${points(balance(id))}</div>
     </section>
     <div class="stats">${stat('종료 게임',results.length+'회')}${stat('우승',wins+'회')}${stat('순위 점수',score+'점')}</div>
     <section class="panel"><div class="heading"><h2>포인트 이력</h2>${ledgerFilter()}</div>${ledgerView(id)}</section>

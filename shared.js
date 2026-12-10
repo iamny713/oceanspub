@@ -1,7 +1,6 @@
 'use strict';
 
 const storageKey = 'oceanspub-points-demonstration-v2';
-const wonPerPoint = 10000;
 const dailyTemplate = {
   id:'daily',name:'데일리',buyIn:2,rules:[{score:2,prize:3},{score:1,prize:1}]
 };
@@ -67,11 +66,18 @@ const escapeHtml=value=>String(value ?? '').replace(/[&<>"']/g,
   char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 const format=value=>value.toLocaleString('ko-KR');
 const points=value=>`${format(value)} P`;
-const won=value=>`${format(value * wonPerPoint)}원`;
-const pointRate=()=>`1 P = ${won(1)}`;
 const time=value=>new Intl.DateTimeFormat('ko-KR',{
   timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
 }).format(new Date(value));
+const transactionClock=new Intl.DateTimeFormat('sv-SE',{
+  timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',
+  hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
+});
+function transactionTime(value){
+  const date=new Date(value ?? NaN);
+  if(Number.isNaN(date.getTime())) return '—';
+  return `<time class="small" datetime="${date.toISOString()}">${transactionClock.format(date)}</time>`;
+}
 const memberName=id=>data.members.find(member=>member.id===id)?.name ?? '';
 const balance=id=>data.ledger.filter(item=>item.member===id)
   .reduce((total,item)=>total+item.amount,0);
@@ -90,9 +96,9 @@ function ledgerView(id){
   const entries=data.ledger.filter(item=>item.member===id);
   let running=0;
   const rows=entries.map(item=>({item,running:running+=item.amount}));
-  return table(['시간','구분','사유','변동','처리 후 잔액'],
+  return table(['처리 시각 (KST)','구분','사유','변동','처리 후 잔액'],
     rows.reverse().filter(({item})=>!ledgerKind || item.kind===ledgerKind).map(({item,running})=>[
-      `<span class="small">${escapeHtml(time(item.at))}</span>`,
+      transactionTime(item.at),
       `<span class="badge" data-kind="${item.kind}">${item.kind}</span>`,
       escapeHtml(item.reason),
       `<span class="${item.amount>0?'plus':'minus'}">${item.amount>0?'+':''}${points(item.amount)}</span>`,
