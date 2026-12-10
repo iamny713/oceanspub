@@ -227,3 +227,5 @@ button.danger:hover { background: #ffe5e2; }
 @media (max-width: 600px) {
   .page-title.heading, #kakao-announcement .heading { flex-wrap: wrap; }
 }
+
+.point-stat-form { align-items: end; }

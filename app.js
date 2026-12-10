@@ -89,6 +89,55 @@ function pointPage(){
   </div>`;
 }
 
+const pointStatColumns=[
+  ['payment','결제 발급'],
+  ['deducted','차감 + 회수'],
+  ['prize','프라이즈 지급']
+];
+
+function initialPointStatistics(){
+  const today=announcementDay(new Date());
+  return {unit:'day',month:today.slice(0,7),year:today.slice(0,4),rows:null,error:''};
+}
+let pointStatistics=initialPointStatistics();
+
+async function loadPointStatistics(query){
+  const activeSession=supabaseBackend.sessionId();
+  const period=query.unit==='day'?`${query.month}-01`:`${query.year.padStart(4,'0')}-01-01`;
+  try{
+    const rows=await supabaseBackend.rpc('oceans_point_statistics',{p_unit:query.unit,p_period:period});
+    if(supabaseBackend.sessionId()!==activeSession) throw new Error('다시 로그인해 주세요.');
+    return {...query,rows,error:''};
+  }catch(error){
+    if(error.code==='PGRST202'){
+      return {...query,rows:null,error:'포인트 통계를 보려면 Supabase에 9차 DB 업데이트를 적용해 주세요.'};
+    }
+    throw error;
+  }
+}
+
+function pointStatisticsPage(){
+  const {unit,month,year,rows,error}=pointStatistics;
+  return `<div class="page-title"><h1>포인트 통계</h1></div>
+    <section class="panel">
+      <form class="row point-stat-form" data-form="point-statistics">
+        <label>집계 단위<select name="unit">${options([['day','일별'],['month','월별']],unit)}</select></label>
+        ${unit==='day'
+          ?`<label>조회 월 (KST)<input type="month" name="period" value="${escapeHtml(month)}" required></label>`
+          :`<label>조회 연도 (KST)<input type="number" name="period" min="1" max="9999" step="1" value="${escapeHtml(year)}" required></label>`}
+        <button class="primary">조회</button>
+      </form>
+    </section>
+    ${rows?`<div class="stats">${pointStatColumns.map(([key,label])=>stat(label,points(
+      rows.reduce((total,row)=>total+row[key],0)
+    ))).join('')}</div>
+      <section class="panel"><h2>${unit==='day'?'일별':'월별'} 포인트 내역</h2>
+      ${table([unit==='day'?'일자 (KST)':'월 (KST)',...pointStatColumns.map(([,label])=>label)],
+        rows.map(row=>[escapeHtml(row.period),...pointStatColumns.map(([key])=>points(row[key]))]),
+        '조회 기간에 포인트 내역이 없습니다.')}
+      </section>`:`<p class="small">${escapeHtml(error)}</p>`}`;
+}
+
 function reasonOptions(kind){
   return options([['','사유 선택'],...adjustmentReasons[kind].map(reason=>[reason,reason])]);
 }
@@ -441,6 +490,7 @@ function resetAdmin(){
   session=null;
   pendingRequests.clear();
   allLedger=null;
+  pointStatistics=initialPointStatistics();
   tab='points';
   selectedMember=undefined;
   entrySelection={game:'',kind:'buy'};
@@ -575,12 +625,12 @@ function showPrizeFields(form){
 function render(){
   header.innerHTML=`<div class="topbar"><span class="brand">OCEANS <span>PUB</span></span>
     ${session?`<nav aria-label="주 메뉴">${[
-      ['points','포인트 관리'],['games','게임 진행'],['templates','게임 종류'],['members','회원 관리'],['accounts','계정 발급']
+      ['points','포인트 관리'],['point-stats','포인트 통계'],['games','게임 진행'],['templates','게임 종류'],['members','회원 관리'],['accounts','계정 발급']
     ].map(([id,label])=>`<button data-action="tab" data-tab="${id}" aria-current="${tab===id}">${label}</button>`).join('')}</nav>
       <div class="account"><span>관리자</span><button data-action="refresh">새로고침</button><button data-action="logout">로그아웃</button></div>`:''}</div>`;
   app.innerHTML=`<p class="status" role="status">${escapeHtml(message)}</p>`+
     (!session?loginPage({subtitle:'회원 · 포인트 · 게임 운영',title:'관리자 로그인',nameLabel:'관리자 이메일',passwordLabel:'비밀번호'}):
-      ({games:gamePage,templates:templatePage,points:pointPage,members:memberAdmin,accounts:accountPage})[tab]());
+      ({games:gamePage,templates:templatePage,points:pointPage,'point-stats':pointStatisticsPage,members:memberAdmin,accounts:accountPage})[tab]());
   app.querySelectorAll('[data-form="out"]').forEach(showPrizeFields);
   const entryForm=app.querySelector('[data-form="entry"]');
   if(entryForm) updateEntryRegistration(entryForm);
@@ -600,6 +650,12 @@ document.addEventListener('click',event=>{
   if(action==='tab'){
     const nextTab=button.dataset.tab;
     const showTab=()=>{tab=nextTab;ledgerKind='';message='';render();};
+    if(nextTab==='point-stats'){
+      return runRemote(async()=>{
+        pointStatistics=await loadPointStatistics(pointStatistics);
+        showTab();
+      },'포인트 통계를 불러오는 중…');
+    }
     if(nextTab==='points' && allLedger){
       return runRemote(async()=>{allLedger=await loadAdminLedger(emptyAdminLedger(allLedger.kind));showTab();});
     }
@@ -637,7 +693,12 @@ document.addEventListener('click',event=>{
     return runRemote(async()=>{gameHistory=await loadHistory(emptyHistory());render();});
   }
   if(action==='refresh'){
-    return runRemote(async()=>{await refreshRemote();message='';render();});
+    return runRemote(async()=>{
+      if(tab==='point-stats') pointStatistics=await loadPointStatistics(pointStatistics);
+      else await refreshRemote();
+      message='';
+      render();
+    });
   }
   if(action==='member-detail'){
     return runRemote(async()=>{await refreshRemote(button.dataset.id);render();});
@@ -684,6 +745,16 @@ app.addEventListener('input',event=>{
 });
 
 app.addEventListener('change',event=>{
+  if(event.target.form?.dataset.form==='point-statistics' && event.target.name==='unit'){
+    const unit=event.target.value;
+    event.target.value=pointStatistics.unit;
+    return runRemote(async()=>{
+      pointStatistics=await loadPointStatistics({...pointStatistics,unit});
+      message='';
+      render();
+      app.querySelector('[data-form="point-statistics"] [name="unit"]')?.focus();
+    },'포인트 통계를 불러오는 중…');
+  }
   if(event.target.matches('[data-admin-ledger-filter]')){
     const kind=event.target.value;
     event.target.value=allLedger.kind;
@@ -730,6 +801,14 @@ app.addEventListener('submit',event=>{
   event.preventDefault();
   const mode=event.target.dataset.form;
   const values=new FormData(event.target);
+  if(mode==='point-statistics'){
+    const key=pointStatistics.unit==='day'?'month':'year';
+    return runRemote(async()=>{
+      pointStatistics=await loadPointStatistics({...pointStatistics,[key]:values.get('period')});
+      message='';
+      render();
+    },'포인트 통계를 불러오는 중…');
+  }
   return runRemote(()=>remoteSubmit(mode,values),mode==='login'?'로그인하는 중…':'변경 내용을 저장하는 중…');
 });
 
