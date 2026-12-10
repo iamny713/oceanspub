@@ -55,14 +55,14 @@ function stat(label,value){
   return `<div class="stat"><span>${label}</span><strong>${value}</strong></div>`;
 }
 
-function finishedResults(id){
-  return data.games.filter(game=>game.closed).flatMap(game=>
+function finishedResults(id,games=data.games){
+  return games.filter(game=>game.closed).flatMap(game=>
     game.players.filter(player=>player.member===id).map(player=>({game,player})));
 }
 
-function gameResults(id){
+function gameResults(id,games=data.games){
   return table(['게임','종료 시간','순위','순위 점수','획득 포인트'],
-    finishedResults(id).reverse().map(({game,player})=>[
+    finishedResults(id,games).slice().sort((a,b)=>Date.parse(b.game.closedAt)-Date.parse(a.game.closedAt) || b.game.no-a.game.no).map(({game,player})=>[
       escapeHtml(`#${game.no} ${game.name}`),game.closedAt?escapeHtml(time(game.closedAt)):'—',`${player.rank}위`,
       format(player.score),points(player.prize)
     ]),'아직 종료된 참가 게임이 없습니다.');
