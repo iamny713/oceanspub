@@ -263,11 +263,73 @@ async function navigateHistory(scope,forward){
   render();
 }
 
+let announcementOpen=false;
+let announcementDraft=null;
+let announcementGenerated=null;
+
+function announcementPanel(){
+  if(!announcementOpen) return '';
+  return `<section class="panel" id="kakao-announcement">
+    <div class="heading"><h2>카톡 현황 문구</h2><div class="row">
+      <button type="button" data-action="generate-announcement">최신 현황으로 다시 만들기</button>
+      <button type="button" class="primary" data-action="copy-announcement" ${announcementDraft?'':'disabled'}>복사</button>
+    </div></div>
+    <label>공유할 문구<textarea id="kakao-message" rows="16" spellcheck="false">${escapeHtml(announcementDraft ?? '')}</textarea></label>
+  </section>`;
+}
+
+async function fetchAnnouncement(){
+  const before=announcementDraft;
+  const activeSession=supabaseBackend.sessionId();
+  const day=announcementDay(new Date());
+  const snapshot=await supabaseBackend.rpc('oceans_snapshot');
+  let closed;
+  if(snapshot.entryManagement){
+    closed=[];
+    let cursor=null;
+    do{
+      const page=await supabaseBackend.rpc('oceans_game_history',{
+        p_day:day,p_before_at:cursor?.at ?? null,p_before_id:cursor?.id ?? null
+      });
+      closed.push(...page.games);
+      cursor=page.next;
+    }while(cursor);
+  }else{
+    closed=snapshot.games.filter(game=>game.closedAt && announcementDay(new Date(game.closedAt))===day);
+  }
+  if(supabaseBackend.sessionId()!==activeSession) return;
+  if(announcementDraft!==before) throw new Error('작성 중인 문구를 유지했습니다. 최신 현황이 필요하면 다시 만들기를 눌러 주세요.');
+  announcementGenerated=buildGameAnnouncement(snapshot.games,closed,snapshot.members);
+  announcementDraft=announcementGenerated;
+  message='';
+  render();
+  app.querySelector('#kakao-message')?.focus();
+}
+
+async function copyAnnouncement(){
+  const field=app.querySelector('#kakao-message');
+  if(!field?.value.trim()) return;
+  try{
+    await navigator.clipboard.writeText(field.value);
+  }catch{
+    field.focus();
+    field.select();
+    try{
+      if(!document.execCommand('copy')) throw new Error();
+    }catch{
+      return fail('문구를 선택했습니다. Ctrl+C 또는 복사 메뉴를 사용해 주세요.');
+    }
+  }
+  fail('카톡 현황 문구를 복사했습니다.');
+}
+
 function gamePage(){
   const running=liveGames();
   const accepting=running.filter(game=>game.players.every(player=>player.rank===null));
   const closed=data.entryManagement?gameHistory.games:data.games.filter(game=>game.closed).slice().reverse();
-  return `<div class="page-title"><h1>게임 진행</h1><p>게임을 열고 바이인과 순위를 기록한 뒤 프라이즈를 지급합니다.</p></div><div class="work-grid">
+  return `<div class="page-title heading"><div><h1>게임 진행</h1><p>게임을 열고 바이인과 순위를 기록한 뒤 프라이즈를 지급합니다.</p></div>
+    <button type="button" data-action="toggle-announcement" aria-expanded="${announcementOpen}">카톡 현황 문구</button></div>
+    ${announcementPanel()}<div class="work-grid">
     <div>
     <section class="panel"><h2>게임 열기</h2>
       ${data.templates.length?`<form class="stack" data-form="open">
@@ -384,6 +446,9 @@ function resetAdmin(){
   entrySelection={game:'',kind:'buy'};
   gameHistory=emptyHistory();
   memberHistory=emptyHistory();
+  announcementOpen=false;
+  announcementDraft=null;
+  announcementGenerated=null;
   ledgerKind='';
   message='';
   render();
@@ -550,6 +615,20 @@ document.addEventListener('click',event=>{
     }
     return showTab();
   }
+  if(action==='toggle-announcement'){
+    announcementOpen=!announcementOpen;
+    render();
+    if(announcementOpen && announcementDraft===null){
+      return runRemote(fetchAnnouncement,'카톡 현황 문구를 만드는 중…');
+    }
+    return;
+  }
+  if(action==='generate-announcement'){
+    if(announcementDraft!==null && announcementDraft!==announcementGenerated &&
+       !window.confirm('수정한 문구를 최신 게임 현황으로 바꿀까요?')) return;
+    return runRemote(fetchAnnouncement,'카톡 현황 문구를 만드는 중…');
+  }
+  if(action==='copy-announcement') return copyAnnouncement();
   if(action==='history-next' || action==='history-previous'){
     const forward=action==='history-next';
     return runRemote(()=>button.dataset.scope==='ledger'?navigateAdminLedger(forward):navigateHistory(button.dataset.scope,forward));
@@ -590,6 +669,11 @@ document.addEventListener('click',event=>{
 });
 
 app.addEventListener('input',event=>{
+  if(event.target.id==='kakao-message'){
+    announcementDraft=event.target.value;
+    app.querySelector('[data-action="copy-announcement"]').disabled=!announcementDraft.trim();
+    return;
+  }
   const form=event.target.form;
   if(event.target.matches('[data-member-search]')){
     const previous=form?.elements.member?.value;
