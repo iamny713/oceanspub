@@ -35,16 +35,20 @@ function table(head,rows,empty){
 
 const pointKinds=['발급','지급','차감','회수'];
 
-function ledgerView(id){
-  const rows=data.ledger.filter(item=>item.member===id).reverse();
-  return table(['처리 시각 (KST)','구분','사유','변동','처리 후 잔액'],
-    rows.filter(item=>!ledgerKind || item.kind===ledgerKind).map(item=>[
+function ledgerTable(rows,includeMember=false){
+  return table(['처리 시각 (KST)',...(includeMember?['대상 회원']:[]),'구분','사유','변동','처리 후 잔액'],
+    rows.map(item=>[
       transactionTime(item.at),
+      ...(includeMember?[escapeHtml(item.nickname)]:[]),
       `<span class="badge" data-kind="${item.kind}">${item.kind}</span>`,
       escapeHtml(item.reason),
       `<span class="${item.amount>0?'plus':'minus'}">${item.amount>0?'+':''}${points(item.amount)}</span>`,
       points(item.balanceAfter)
     ]),'해당하는 포인트 이력이 없습니다.');
+}
+
+function ledgerView(id){
+  return ledgerTable(data.ledger.filter(item=>item.member===id && (!ledgerKind || item.kind===ledgerKind)).reverse());
 }
 
 function ledgerFilter(){

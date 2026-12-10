@@ -33,30 +33,59 @@ function filterMemberPicker(picker,choices){
   select.innerHTML=options([['',matches.length?'회원 선택':'검색 결과가 없습니다.'],...matches],selected);
 }
 
-function pointPage(){
-  if(!data.members.length) return `<h1>포인트 관리</h1><p>계정 발급 메뉴에서 회원을 먼저 등록해 주세요.</p>`;
-  const entries=data.ledger.filter(item=>item.member===selectedMember);
-  return `<div class="page-title"><h1>포인트 관리</h1><p>회원별 포인트 잔액과 거래 내역을 확인하고, 발급 또는 회수를 처리합니다.</p></div>
-    <div class="work-grid">
-    <div>
-    <section class="panel hero"><div class="heading">
-      <div><h2>${escapeHtml(memberName(selectedMember))}</h2><p class="small">현재 사용 가능 잔액</p></div>
-      ${memberPicker('조회 회원',data.members.map(member=>[member.id,member.name]),selectedMember,true)}
-    </div><div class="balance">${points(balance(selectedMember))}</div></section>
-    <div class="stats four">${pointKinds.map(kind=>stat('누적 '+kind,points(Math.abs(
-      entries.filter(item=>item.kind===kind).reduce((sum,item)=>sum+item.amount,0)
-    )))).join('')}</div>
-    <section class="panel"><div class="heading"><h2>포인트 이력</h2>${ledgerFilter()}</div>${ledgerView(selectedMember)}</section>
-    </div>
-    <section class="panel"><h2>포인트 발급 · 회수</h2>
-      <form class="stack" data-form="adjust">
-        ${memberPicker('회원',memberChoices(),selectedMember)}
+const ledgerCodes={발급:'issue',지급:'award',차감:'buy_in',회수:'revoke'};
+let allLedger=null;
+
+function emptyAdminLedger(kind=''){
+  return {kind,cursors:[null],next:null,rows:[]};
+}
+
+async function loadAdminLedger(state){
+  const result=await supabaseBackend.rpc('oceans_admin_ledger',{
+    p_before_id:state.cursors.at(-1),p_kind:ledgerCodes[state.kind] ?? null
+  });
+  return {...state,...result};
+}
+
+async function navigateAdminLedger(forward){
+  if(forward?!allLedger.next:allLedger.cursors.length===1) return;
+  const cursors=forward?[...allLedger.cursors,allLedger.next]:allLedger.cursors.slice(0,-1);
+  allLedger=await loadAdminLedger({...allLedger,cursors});
+  render();
+}
+
+function pointAdjustment(){
+  return `<section class="panel"><h2>포인트 발급 · 회수</h2>
+      ${data.members.length?`<form class="stack" data-form="adjust">
+        ${memberPicker('대상 회원',memberChoices(),allLedger?'':selectedMember)}
         <label>처리 구분<select name="kind"><option>발급</option><option>회수</option></select></label>
         <label>포인트<input name="amount" type="number" min="1" step="1" required placeholder="포인트 입력"></label>
         <label>사유<select name="reason" required>${reasonOptions('발급')}</select></label>
         <button class="primary">포인트 처리</button>
-      </form>
+      </form>`:'<p class="small">계정 발급 메뉴에서 회원을 먼저 등록해 주세요.</p>'}
+    </section>`;
+}
+
+function pointPage(){
+  if(allLedger){
+    return `<div class="page-title"><h1>포인트 관리</h1></div><div class="work-grid">
+      <section class="panel"><div class="heading"><h2>전체 포인트 이력</h2>
+        <label>거래 구분<select data-admin-ledger-filter>${options([
+          ['','전체 거래'],...pointKinds.map(kind=>[kind,kind])
+        ],allLedger.kind)}</select></label>
+      </div>
+      ${ledgerTable(allLedger.rows,true)}
+      ${allLedger.rows.length || allLedger.cursors.length>1?historyControls(allLedger,'ledger'):''}
+      </section>${pointAdjustment()}</div>`;
+  }
+  return `<div class="page-title"><h1>포인트 관리</h1></div><div class="work-grid">
+    <section class="panel">
+      <div class="heading"><h2>회원별 포인트 이력</h2>${ledgerFilter()}</div>
+      <p class="small">전체 이력은 Supabase에 6차 DB 업데이트를 적용하면 사용할 수 있습니다.</p>
+      ${memberPicker('조회 회원',data.members.map(member=>[member.id,member.name]),selectedMember,true)}
+      ${ledgerView(selectedMember)}
     </section>
+    ${pointAdjustment()}
   </div>`;
 }
 
@@ -297,11 +326,22 @@ function setAccountFields(form){
 async function applySnapshot(next,member=selectedMember){
   const activeSession=supabaseBackend.sessionId();
   const id=next.members.some(item=>item.id===member)?member:next.members[0]?.id;
-  if(id) next.ledger=await supabaseBackend.rpc('oceans_ledger',{p_member:id});
+  let ledger=allLedger;
+  if(tab==='points'){
+    try{ledger=await loadAdminLedger(emptyAdminLedger(allLedger?.kind));}
+    catch(error){
+      if(error.code!=='PGRST202') throw error;
+      ledger=null;
+    }
+  }
+  if(id && (tab==='members' || (tab==='points' && !ledger))){
+    next.ledger=await supabaseBackend.rpc('oceans_ledger',{p_member:id});
+  }
   const closed=next.entryManagement && tab==='games'?await loadHistory(emptyHistory(gameHistory.day)):null;
   const memberClosed=next.entryManagement && tab==='members' && id?await loadHistory(emptyHistory(),id):null;
   if(!activeSession || activeSession!==supabaseBackend.sessionId()) throw new Error('다시 로그인해 주세요.');
   data=next;
+  allLedger=ledger;
   selectedMember=id;
   if(closed) gameHistory=closed;
   if(memberClosed) memberHistory=memberClosed;
@@ -314,6 +354,8 @@ async function refreshRemote(member=selectedMember){
 function resetAdmin(){
   session=null;
   pendingRequests.clear();
+  allLedger=null;
+  tab='points';
   selectedMember=undefined;
   entrySelection={game:'',kind:'buy'};
   gameHistory=emptyHistory();
@@ -324,9 +366,9 @@ function resetAdmin(){
 }
 
 async function signInAdmin(snapshot){
+  tab='points';
   await applySnapshot(snapshot);
   session={role:'admin'};
-  tab='points';
   message='';
   render();
 }
@@ -425,12 +467,14 @@ async function remoteSubmit(mode,values){
 function showPrizeFields(form){
   const game=data.games.find(item=>item.no===Number(form.elements.game.value));
   const prize=game.rules[Number(form.elements.rank.value)-1]?.prize ?? null;
-  form.elements.prize.readOnly=prize!==null;
-  form.elements.prize.required=prize===null;
+  form.elements.prize.readOnly=!allLedger && prize!==null;
+  form.elements.prize.required=Boolean(allLedger) || prize===null;
   form.elements.prize.value=prize ?? '';
   form.querySelector('[data-prize-note]').textContent=prize===null
     ?'기본 프라이즈가 없습니다. 지급할 포인트를 입력해 주세요.'
-    :'템플릿 기본 프라이즈입니다. 실제 지급은 게임 종료 시 처리됩니다.';
+    :allLedger
+      ?'템플릿 기본값을 불러왔습니다. 지급할 포인트로 변경할 수 있습니다.'
+      :'템플릿 기본 프라이즈입니다. 수정하려면 6차 DB 업데이트를 적용해 주세요.';
 }
 
 function render(){
@@ -461,17 +505,24 @@ document.addEventListener('click',event=>{
   if(action==='tab'){
     const nextTab=button.dataset.tab;
     const showTab=()=>{tab=nextTab;ledgerKind='';message='';render();};
-    if(data.entryManagement && (nextTab==='games' || (nextTab==='members' && selectedMember))){
+    if(nextTab==='points' && allLedger){
+      return runRemote(async()=>{allLedger=await loadAdminLedger(emptyAdminLedger(allLedger.kind));showTab();});
+    }
+    if((data.entryManagement && nextTab==='games') || (nextTab==='members' && selectedMember)){
       return runRemote(async()=>{
         if(nextTab==='games') gameHistory=await loadHistory(emptyHistory(gameHistory.day));
-        else memberHistory=await loadHistory(emptyHistory(),selectedMember);
+        else{
+          data.ledger=await supabaseBackend.rpc('oceans_ledger',{p_member:selectedMember});
+          if(data.entryManagement) memberHistory=await loadHistory(emptyHistory(),selectedMember);
+        }
         showTab();
       });
     }
     return showTab();
   }
   if(action==='history-next' || action==='history-previous'){
-    return runRemote(()=>navigateHistory(button.dataset.scope,action==='history-next'));
+    const forward=action==='history-next';
+    return runRemote(()=>button.dataset.scope==='ledger'?navigateAdminLedger(forward):navigateHistory(button.dataset.scope,forward));
   }
   if(action==='clear-history-date'){
     return runRemote(async()=>{gameHistory=await loadHistory(emptyHistory());render();});
@@ -513,6 +564,15 @@ app.addEventListener('input',event=>{
 });
 
 app.addEventListener('change',event=>{
+  if(event.target.matches('[data-admin-ledger-filter]')){
+    const kind=event.target.value;
+    event.target.value=allLedger.kind;
+    return runRemote(async()=>{
+      allLedger=await loadAdminLedger(emptyAdminLedger(kind));
+      render();
+      app.querySelector('[data-admin-ledger-filter]')?.focus();
+    });
+  }
   if(event.target.matches('[data-game-history-date]')){
     const day=event.target.value;
     event.target.value=gameHistory.day;
