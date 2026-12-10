@@ -26,11 +26,17 @@ const memberName=id=>data.members.find(member=>member.id===id)?.name ?? '';
 const balance=id=>data.members.find(member=>member.id===id)?.balance ?? 0;
 const options=(items,selected)=>items.map(([id,label])=>
   `<option value="${escapeHtml(id)}"${String(id)===String(selected)?' selected':''}>${escapeHtml(label)}</option>`).join('');
-function table(head,rows,empty){
-  if(!rows.length) return `<p class="small">${escapeHtml(empty)}</p>`;
-  return `<div class="table"><table><thead><tr>${head.map(label=>
-    `<th scope="col">${escapeHtml(label)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>
-    `<tr>${row.map(value=>`<td>${value}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+function table(head,rows,empty,stackOnMobile=false){
+  if(!rows.length) return `<p class="empty-state">${escapeHtml(empty)}</p>`;
+  return `<div class="table${stackOnMobile?' table--stack':''}"><table role="table"><thead role="rowgroup"><tr role="row">${head.map(label=>
+    `<th scope="col" role="columnheader">${escapeHtml(label)}</th>`).join('')}</tr></thead><tbody role="rowgroup">${rows.map(row=>
+    `<tr role="row">${row.map((value,index)=>stackOnMobile?
+      `<td role="cell"${head[index]==='사유'?' class="cell--wide"':''}><span class="cell-label" aria-hidden="true">${escapeHtml(head[index])}</span><span class="cell-value">${value}</span></td>`:
+      `<td role="cell">${value}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+
+function brand(){
+  return '<span class="brand"><span class="brand-mark" aria-hidden="true"></span>OCEANS<span class="brand-end">PUB</span></span>';
 }
 
 const pointKinds=['발급','지급','차감','회수'];
@@ -44,7 +50,7 @@ function ledgerTable(rows,includeMember=false){
       escapeHtml(item.reason),
       `<span class="${item.amount>0?'plus':'minus'}">${item.amount>0?'+':''}${points(item.amount)}</span>`,
       points(item.balanceAfter)
-    ]),'해당하는 포인트 이력이 없습니다.');
+    ]),'해당하는 포인트 이력이 없습니다.',true);
 }
 
 function ledgerView(id){
@@ -69,7 +75,7 @@ function gameResults(id,games=data.games){
     finishedResults(id,games).slice().sort((a,b)=>Date.parse(b.game.closedAt)-Date.parse(a.game.closedAt) || b.game.no-a.game.no).map(({game,player})=>[
       escapeHtml(`#${game.no} ${game.name}`),game.closedAt?escapeHtml(time(game.closedAt)):'—',`${player.rank}위`,
       format(player.score),points(player.prize)
-    ]),'아직 종료된 참가 게임이 없습니다.');
+    ]),'아직 종료된 참가 게임이 없습니다.',true);
 }
 
 function loginPage({subtitle,title,nameLabel,passwordLabel,numeric=false}){
@@ -79,13 +85,12 @@ function loginPage({subtitle,title,nameLabel,passwordLabel,numeric=false}){
         <circle cx="22" cy="22" r="20" stroke="currentColor"/>
         <path d="M10 19c4 0 4-3 8-3s4 3 8 3 4-3 8-3M10 25c4 0 4-3 8-3s4 3 8 3 4-3 8-3M10 31c4 0 4-3 8-3s4 3 8 3 4-3 8-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
       </svg>
-      <div><p>OCEANS PUB</p><h1>오션스펍</h1>
-      <p>${subtitle}</p></div>
+      <div><p>OCEANS PUB</p><p class="login-brand-name">오션스펍</p></div>
     </section>
     <section class="login-form">
-      <h2>${title}</h2>
+      <h1>${title}</h1><p class="login-caption">${subtitle}</p>
       <form class="stack" data-form="login">
-        <label>${nameLabel}<input name="name" autocomplete="username" required></label>
+        <label>${nameLabel}<input name="name" ${numeric?'type="text"':'type="email"'} autocomplete="username" required></label>
         <label>${passwordLabel}<input name="password" type="password"
           ${numeric?'inputmode="numeric" pattern="[0-9]{6}"':''} autocomplete="current-password" required></label>
         <button class="primary">로그인</button>
@@ -93,9 +98,11 @@ function loginPage({subtitle,title,nameLabel,passwordLabel,numeric=false}){
     </section></div>`;
 }
 
-function fail(text){
+function fail(text,tone='error'){
   message=text;
-  app.querySelector('[role="status"]').textContent=text;
+  const status=app.querySelector('[role="status"]');
+  status.textContent=text;
+  status.dataset.tone=tone;
 }
 
 let remotePending=false;

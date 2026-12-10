@@ -10,19 +10,23 @@ function memberPage(){
   const awards=data.achievements.filter(item=>item.member===id);
   return `
     <section class="panel hero"><h1>${escapeHtml(memberName(id))}님의 포인트</h1>
-      <p class="small">현재 사용 가능 잔액</p><div class="balance">${points(balance(id))}</div>
+      <p class="balance-label">사용 가능 잔액</p><div class="balance">${points(balance(id))}</div>
     </section>
+    <nav class="member-shortcuts" aria-label="내 기록">
+      <a href="#point-history">포인트 이력</a><a href="#game-results">게임 성적</a><a href="#achievements">빙고 · 미션</a>
+    </nav>
     <div class="stats">${stat('종료 게임',results.length+'회')}${stat('우승',wins+'회')}${stat('순위 점수',score+'점')}</div>
-    <section class="panel"><div class="heading"><h2>포인트 이력</h2>${ledgerFilter()}</div>${ledgerView(id)}</section>
-    <section class="panel"><h2>게임 성적</h2>${gameResults(id)}</section>
-    <section class="panel"><h2>빙고 · 미션</h2>
+    <section class="panel" id="point-history"><div class="heading"><h2>포인트 이력</h2>${ledgerFilter()}</div>${ledgerView(id)}</section>
+    <section class="panel" id="game-results"><h2>게임 성적</h2>${gameResults(id)}</section>
+    <section class="panel" id="achievements"><h2>빙고 · 미션</h2>
       ${table(['유형','이름','달성 상태'],awards.map(item=>[
         escapeHtml(item.type),escapeHtml(item.name),item.completed?'달성':'진행 중'
       ]),'등록된 빙고·미션이 없습니다.')}</section>`;
 }
 
 function render(){
-  header.innerHTML=`<div class="topbar"><span class="brand">OCEANS <span>PUB</span></span>
+  document.body.classList.toggle('member-shell',Boolean(memberId));
+  header.innerHTML=`<div class="topbar">${brand()}
     ${memberId?`<div class="account"><span>${escapeHtml(memberName(memberId))}</span>
       <button data-action="refresh">새로고침</button><button data-action="logout">로그아웃</button></div>`:''}</div>`;
   app.innerHTML=`<p class="status" role="status">${escapeHtml(message)}</p>`+

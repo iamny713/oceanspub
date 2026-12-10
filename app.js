@@ -55,20 +55,37 @@ async function navigateAdminLedger(forward){
 }
 
 function pointAdjustment(){
-  return `<section class="panel"><h2>포인트 발급 · 회수</h2>
+  return `<section class="panel action-panel" id="point-adjustment" tabindex="-1"><h2>포인트 발급 · 회수</h2>
       ${data.members.length?`<form class="stack" data-form="adjust">
         ${memberPicker('대상 회원',memberChoices(),allLedger?'':selectedMember)}
         <label>처리 구분<select name="kind"><option>발급</option><option>회수</option></select></label>
         <label>포인트<input name="amount" type="number" min="1" step="1" required placeholder="포인트 입력"></label>
         <label>사유<select name="reason" required>${reasonOptions('발급')}</select></label>
-        <button class="primary">포인트 처리</button>
+        <button class="primary" data-adjust-submit>포인트 발급</button>
       </form>`:'<p class="small">계정 발급 메뉴에서 회원을 먼저 등록해 주세요.</p>'}
     </section>`;
 }
 
+function pointOverview(){
+  const total=data.members.reduce((sum,member)=>sum+member.balance,0);
+  return `<div class="point-overview">
+    <section class="panel hero point-total">
+      <h2>회원 보유 포인트</h2><div class="balance">${points(total)}</div>
+    </section>
+    <button type="button" class="overview-link" data-action="tab" data-tab="members">
+      <span>등록 회원</span><strong>${format(data.members.length)}명</strong><span class="overview-arrow" aria-hidden="true">↗</span>
+    </button>
+    <button type="button" class="overview-link" data-action="tab" data-tab="games">
+      <span>진행 중인 게임</span><strong>${format(liveGames().length)}개</strong><span class="overview-arrow" aria-hidden="true">↗</span>
+    </button>
+  </div>`;
+}
+
 function pointPage(){
+  const title=`<div class="page-title heading"><h1>포인트 관리</h1>
+    <button type="button" class="point-form-link" data-action="focus-point-adjustment">발급 · 회수 바로가기</button></div>`;
   if(allLedger){
-    return `<div class="page-title"><h1>포인트 관리</h1></div><div class="work-grid">
+    return `${title}${pointOverview()}<div class="work-grid">
       <section class="panel"><div class="heading"><h2>전체 포인트 이력</h2>
         <label>거래 구분<select data-admin-ledger-filter>${options([
           ['','전체 거래'],...pointKinds.map(kind=>[kind,kind])
@@ -78,7 +95,7 @@ function pointPage(){
       ${allLedger.rows.length || allLedger.cursors.length>1?historyControls(allLedger,'ledger'):''}
       </section>${pointAdjustment()}</div>`;
   }
-  return `<div class="page-title"><h1>포인트 관리</h1></div><div class="work-grid">
+  return `${title}${pointOverview()}<div class="work-grid">
     <section class="panel">
       <div class="heading"><h2>회원별 포인트 이력</h2>${ledgerFilter()}</div>
       <p class="small">전체 이력은 Supabase에 6차 DB 업데이트를 적용하면 사용할 수 있습니다.</p>
@@ -369,7 +386,7 @@ async function copyAnnouncement(){
       return fail('문구를 선택했습니다. Ctrl+C 또는 복사 메뉴를 사용해 주세요.');
     }
   }
-  fail('카톡 현황 문구를 복사했습니다.');
+  fail('카톡 현황 문구를 복사했습니다.','success');
 }
 
 function gamePage(){
@@ -378,9 +395,8 @@ function gamePage(){
   const closed=data.entryManagement?gameHistory.games:data.games.filter(game=>game.closed).slice().reverse();
   return `<div class="page-title heading"><div><h1>게임 진행</h1><p>게임을 열고 바이인과 순위를 기록한 뒤 프라이즈를 지급합니다.</p></div>
     <button type="button" data-action="toggle-announcement" aria-expanded="${announcementOpen}">카톡 현황 문구</button></div>
-    ${announcementPanel()}<div class="work-grid">
-    <div>
-    <section class="panel"><h2>게임 열기</h2>
+    ${announcementPanel()}<div class="game-work-grid">
+    <section class="panel game-open-panel"><h2>게임 열기</h2>
       ${data.templates.length?`<form class="stack" data-form="open">
         <label>게임 종류<select name="template">${options(data.templates.map(item=>[
           item.id,`${item.name} · ${points(item.buyIn)}`
@@ -389,14 +405,16 @@ function gamePage(){
         <button class="primary">새 게임 생성</button>
       </form>`:'<p>등록된 게임 종류가 없습니다.</p><button type="button" data-action="tab" data-tab="templates">게임 종류 등록</button>'}
     </section>
-    <h2>진행 중인 게임</h2><div class="games">${running.map(gameCard).join('') || '<p class="small">진행 중인 게임이 없습니다.</p>'}</div>
-    </div><section class="panel"><h2>바이인 등록</h2>
+    <section class="panel action-panel game-entry-panel"><h2>바이인 등록</h2>
       ${data.entryManagement?entryRegistration(running):accepting.length?`<form class="stack" data-form="buy">
         ${memberPicker('회원',memberChoices())}
         <label>게임 번호<select name="game">${options(accepting.map(game=>[
           game.no,`#${game.no} ${game.name} · ${points(game.buyIn)}`
         ]))}</select></label><button class="primary">등록하고 포인트 차감</button>
       </form>`:'<p class="small">참가 접수 중인 게임이 없습니다.</p>'}
+    </section>
+    <section class="game-live-panel"><h2>진행 중인 게임</h2>
+      <div class="games">${running.map(gameCard).join('') || '<p class="empty-state">진행 중인 게임이 없습니다.</p>'}</div>
     </section>
   </div>
   <section class="panel">
@@ -413,15 +431,19 @@ function gamePage(){
 }
 
 function memberAdmin(){
-  return `<h1>회원 관리</h1><section class="panel"><h2>회원별 잔액과 성적</h2>
+  return `<div class="page-title"><h1>회원 관리</h1></div><section class="panel" data-member-directory>
+    <div class="heading"><h2>회원별 잔액과 성적</h2>
+      <label>닉네임 검색<input type="search" data-directory-search placeholder="닉네임 입력" autocomplete="off"></label>
+    </div>
     ${table(['닉네임','포인트','종료 경기','우승','순위 점수','상세'],data.members.map(member=>{
       const results=finishedResults(member.id);
       return [escapeHtml(member.name),points(balance(member.id)),member.matches ?? results.length,
         member.wins ?? results.filter(({player})=>player.rank===1).length,
         member.score ?? results.reduce((sum,{player})=>sum+player.score,0),
         `<button type="button" data-action="member-detail" data-id="${member.id}">보기</button>`];
-    }),'등록된 회원이 없습니다.')}
-  </section><div class="grid">
+    }),'등록된 회원이 없습니다.',true)}
+    <p class="empty-state" data-directory-empty hidden>검색 결과가 없습니다.</p>
+  </section><div class="grid" id="member-detail" tabindex="-1">
     <section class="panel"><h2>${escapeHtml(memberName(selectedMember))} · 경기 결과</h2>${gameResults(selectedMember,data.entryManagement?memberHistory.games:data.games)}
       ${data.entryManagement && (memberHistory.games.length || memberHistory.cursors.length>1)?historyControls(memberHistory,'member'):''}
     </section>
@@ -623,7 +645,8 @@ function showPrizeFields(form){
 }
 
 function render(){
-  header.innerHTML=`<div class="topbar"><span class="brand">OCEANS <span>PUB</span></span>
+  document.body.classList.toggle('admin-shell',Boolean(session));
+  header.innerHTML=`<div class="topbar">${brand()}
     ${session?`<nav aria-label="주 메뉴">${[
       ['points','포인트 관리'],['point-stats','포인트 통계'],['games','게임 진행'],['templates','게임 종류'],['members','회원 관리'],['accounts','계정 발급']
     ].map(([id,label])=>`<button data-action="tab" data-tab="${id}" aria-current="${tab===id}">${label}</button>`).join('')}</nav>
@@ -649,7 +672,13 @@ document.addEventListener('click',event=>{
   if(session?.role!=='admin') return;
   if(action==='tab'){
     const nextTab=button.dataset.tab;
-    const showTab=()=>{tab=nextTab;ledgerKind='';message='';render();};
+    const showTab=()=>{
+      tab=nextTab;ledgerKind='';message='';render();
+      const title=app.querySelector('h1');
+      title?.setAttribute('tabindex','-1');
+      title?.focus({preventScroll:true});
+      window.scrollTo(0,0);
+    };
     if(nextTab==='point-stats'){
       return runRemote(async()=>{
         pointStatistics=await loadPointStatistics(pointStatistics);
@@ -670,6 +699,12 @@ document.addEventListener('click',event=>{
       });
     }
     return showTab();
+  }
+  if(action==='focus-point-adjustment'){
+    const panel=app.querySelector('#point-adjustment');
+    (panel?.querySelector('[data-member-search]') ?? panel)?.focus({preventScroll:true});
+    panel?.scrollIntoView({block:'start'});
+    return;
   }
   if(action==='toggle-announcement'){
     announcementOpen=!announcementOpen;
@@ -701,7 +736,13 @@ document.addEventListener('click',event=>{
     });
   }
   if(action==='member-detail'){
-    return runRemote(async()=>{await refreshRemote(button.dataset.id);render();});
+    return runRemote(async()=>{
+      await refreshRemote(button.dataset.id);
+      render();
+      const detail=app.querySelector('#member-detail');
+      detail?.focus({preventScroll:true});
+      detail?.scrollIntoView({block:'start'});
+    });
   }
   if(action==='cancel-game'){
     const game=liveGames().find(item=>item.no===Number(button.dataset.game));
@@ -730,6 +771,17 @@ document.addEventListener('click',event=>{
 });
 
 app.addEventListener('input',event=>{
+  if(event.target.matches('[data-directory-search]')){
+    const directory=event.target.closest('[data-member-directory]');
+    const query=event.target.value.trim().normalize('NFC').toLowerCase();
+    let visible=0;
+    for(const row of directory.querySelectorAll('tbody tr')){
+      row.hidden=!row.cells[0].querySelector('.cell-value').textContent.normalize('NFC').toLowerCase().includes(query);
+      if(!row.hidden) visible++;
+    }
+    directory.querySelector('[data-directory-empty]').hidden=visible>0 || !query;
+    return;
+  }
   if(event.target.id==='kakao-message'){
     announcementDraft=event.target.value;
     app.querySelector('[data-action="copy-announcement"]').disabled=!announcementDraft.trim();
@@ -793,6 +845,7 @@ app.addEventListener('change',event=>{
   }
   if(event.target.form?.dataset.form==='adjust' && event.target.name==='kind'){
     event.target.form.elements.reason.innerHTML=reasonOptions(event.target.value);
+    event.target.form.querySelector('[data-adjust-submit]').textContent='포인트 '+event.target.value;
   }
   if(event.target.name==='rank') showPrizeFields(event.target.form);
 });
