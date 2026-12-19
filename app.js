@@ -263,6 +263,7 @@ function gameCard(game){
   const open=game.players.filter(player=>player.rank===null);
   const taken=new Set(game.players.filter(player=>player.rank!==null).map(player=>player.rank));
   const ranks=game.players.map((_,index)=>index+1).filter(rank=>!taken.has(rank));
+  const canCancel=data.entryCancellation && !game.closed && !taken.has(game.players.length);
   const state=game.closed?'closed':!game.players.length?'registration':open.length?'live':'settlement';
   const stateLabel={closed:'종료',registration:'참가 접수',live:'진행 중',settlement:'정산 대기'}[state];
   return `<section class="panel game-card" data-game-state="${state}">
@@ -275,13 +276,15 @@ function gameCard(game){
     ${!game.closed && game.players.length?` · 남은 인원 <strong>${open.length}명</strong>`:''}
     ${data.entryManagement?` · 엔트리 ${game.entriesUsed} / ${entryLimitLabel(game.entryLimit)}`:''}</p>
     ${game.closed?`<details class="game-results-detail"><summary>경기 결과 보기</summary>`:''}
-    ${table(['회원','상태','순위','프라이즈',...(data.entryManagement?['참가 내역']:[])],game.players.map(player=>[
+    ${table(['회원','상태','순위','프라이즈',...(data.entryManagement?['참가 내역']:[]),...(canCancel?['관리']:[])],game.players.map(player=>[
       escapeHtml(memberName(player.member)),player.rank===null?'참가 중':'아웃 기록',
       player.rank===null?'—':`${player.rank}위`,
       player.prize===null?'—':points(player.prize),
       ...(data.entryManagement?[Object.entries(entryKinds).filter(([key])=>player.entries?.[key])
         .map(([key,label])=>`${label} ${player.entries[key]}회`+
-          (key==='buy' && player.firstBuyAmount!=null?` (${points(player.firstBuyAmount)})`:'')).join(' · ') || '—']:[])
+          (key==='buy' && player.firstBuyAmount!=null?` (${points(player.firstBuyAmount)})`:'')).join(' · ') || '—']:[]),
+      ...(canCancel?[player.rank===null?`<button type="button" class="danger" data-action="cancel-member-entry"
+        data-game="${game.no}" data-member="${escapeHtml(player.member)}">참가 취소</button>`:'—']:[])
     ]),game.closed?'기록된 참가자가 없습니다.':'참가 회원을 등록해 주세요.')}
     ${game.closed?'</details>':''}
     ${!game.closed && open.length?`<form class="stack" data-form="out">
@@ -752,10 +755,26 @@ document.addEventListener('click',event=>{
       detail?.scrollIntoView({block:'start'});
     });
   }
+  if(action==='cancel-member-entry'){
+    const game=liveGames().find(item=>item.no===Number(button.dataset.game));
+    const player=game?.players.find(item=>item.member===button.dataset.member && item.rank===null);
+    if(!player) return;
+    const name=memberName(player.member);
+    if(!window.confirm(`#${game.no} ${game.name}에서 ${name} 회원의 참가를 취소할까요? 실제 차감한 포인트가 반환됩니다.`)) return;
+    return runRemote(async()=>{
+      const refunded=await retryableRpc('oceans_cancel_member_entry',{p_game:game.no,p_member:player.member});
+      game.players=game.players.filter(item=>item.member!==player.member);
+      game.entriesUsed-=(player.entries?.buy ?? 0)+(player.entries?.reentry ?? 0);
+      message=refunded?`${name} 회원의 참가를 취소하고 ${points(refunded)}를 반환했습니다.`:`${name} 회원의 참가를 취소했습니다. 반환할 포인트는 없습니다.`;
+      try{await refreshRemote();}
+      catch{message+=' 최신 잔액은 새로고침 후 확인해 주세요.';}
+      render();
+    },'참가를 취소하는 중…');
+  }
   if(action==='cancel-game'){
     const game=liveGames().find(item=>item.no===Number(button.dataset.game));
     if(!game) return;
-    const refund=game.buyIn>0 && game.players.length?' 참가자의 바이인은 반환됩니다.':'';
+    const refund=game.players.length?' 참가자의 바이인은 반환됩니다.':'';
     if(!window.confirm(`#${game.no} ${game.name} 게임을 삭제할까요?${refund}`)) return;
     return runRemote(()=>deleteGameItem('oceans_cancel_game',{p_game:game.no},'games','no',
       game.no,`#${game.no} 게임을 삭제했습니다.`),'게임을 삭제하는 중…');
