@@ -502,3 +502,5 @@ dialog.member-password-panel::backdrop { background: #102b38a8; }
 
 [data-series="gameCount"] { --series: #147566; }
 [data-series="visitorCount"] { --series: #485cb3; }
+
+.settlement-dialog { width: min(620px, calc(100% - 24px)); }

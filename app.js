@@ -433,6 +433,26 @@ function gameResultForm(game,player){
 </dialog>`;
 }
 
+function settlementReversalDialog(game,rows){
+  const total=rows.reduce((sum,row)=>sum+row.amount,0);
+  return `<dialog class="panel result-dialog settlement-dialog" aria-labelledby="settlement-dialog-title">
+    <div class="stack">
+      <h2 id="settlement-dialog-title">정산 취소 후 수정</h2>
+      <p class="small">${escapeHtml(gameTitle(game))}</p>
+      <p>프라이즈 ${points(total)}를 회수하고 게임을 다시 엽니다. 순위와 프라이즈는 수정할 수 있고, 바이인 차감 기록은 유지됩니다.</p>
+      ${table(['회원','회수 포인트','예상 잔액'],rows.map(row=>[
+        escapeHtml(row.nickname),points(row.amount),
+        `${points(row.balanceAfter)}${row.balanceAfter<0?' · 마이너스':''}`
+      ]),'회수할 프라이즈가 없습니다.',true)}
+      <p class="status" role="status" data-result-feedback></p>
+      <div class="row result-dialog-actions">
+        <button type="button" data-action="close-result-editor" autofocus>닫기</button>
+        <button type="button" class="primary" data-action="reopen-settlement" data-game="${game.no}">정산 취소</button>
+      </div>
+    </div>
+  </dialog>`;
+}
+
 function gameCard(game){
   const open=game.players.filter(player=>player.rank===null);
   const taken=new Set(game.players.filter(player=>player.rank!==null).map(player=>player.rank));
@@ -440,7 +460,8 @@ function gameCard(game){
   const canEdit=data.editableResults && !game.closed;
   const canCancel=data.entryCancellation && !game.closed && !taken.has(game.players.length);
   const state=game.closed?'closed':!game.players.length?'registration':open.length?'live':'settlement';
-  const stateLabel={closed:'종료',registration:'참가 접수',live:'진행 중',settlement:'정산 대기'}[state];
+  const stateLabel=!game.closed && game.settlementEditId?'정산 수정 중':
+    {closed:'종료',registration:'참가 접수',live:'진행 중',settlement:'정산 대기'}[state];
   return `<section class="panel game-card" data-game-state="${state}">
     <div class="game-card-heading">
       <h3>${escapeHtml(gameTitle(game))}</h3>
@@ -466,6 +487,9 @@ function gameCard(game){
       </div>`]:[])
     ]),game.closed?'기록된 참가자가 없습니다.':'참가 회원을 등록해 주세요.')}
     ${game.closed?'</details>':''}
+    ${game.canReopenSettlement?`<div class="row game-actions">
+      <button type="button" data-action="preview-reopen-settlement" data-game="${game.no}">정산 취소 후 수정</button>
+    </div>`:''}
     ${!canEdit && !game.closed && open.length?`<form class="stack" data-form="out">
       <input type="hidden" name="game" value="${game.no}">
       ${memberPicker('아웃 회원',open.map(player=>[player.member,memberName(player.member)]))}
@@ -828,6 +852,10 @@ async function remoteSubmit(mode,values){
     if(mode==='open') payload.p_template=get('template');
     if(get('game')) payload.p_game=get('game');
     if(get('member')) payload.p_member=get('member');
+    if(['out','undo_out','finish'].includes(mode)){
+      const game=liveGames().find(item=>item.no===Number(payload.p_game));
+      if(game?.settlementEditId) payload.p_request_id=game.settlementEditId;
+    }
     if(mode==='out'){
       payload.p_rank=Number(get('rank'));
       payload.p_prize=get('prize')===''?null:Number(get('prize'));
@@ -1023,6 +1051,41 @@ document.addEventListener('click',event=>{
       detail?.focus({preventScroll:true});
       if(window.matchMedia('(max-width: 780px)').matches) detail?.scrollIntoView({block:'start'});
     });
+  }
+  if(action==='preview-reopen-settlement'){
+    const game=gameHistory.games.find(item=>item.no===Number(button.dataset.game));
+    if(!game?.canReopenSettlement) return;
+    return runRemote(async()=>{
+      const rows=await supabaseBackend.rpc('oceans_settlement_reversal_preview',{
+        p_game:game.no,p_closed_at:game.closedAt
+      });
+      if(!session) return;
+      app.insertAdjacentHTML('beforeend',settlementReversalDialog(game,rows));
+      const dialog=app.lastElementChild;
+      dialog.addEventListener('cancel',event=>{if(remotePending) event.preventDefault();});
+      dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+      dialog.showModal();
+    },'회수할 프라이즈를 확인하는 중…');
+  }
+  if(action==='reopen-settlement'){
+    const game=gameHistory.games.find(item=>item.no===Number(button.dataset.game));
+    if(!game?.canReopenSettlement) return;
+    const feedback=button.closest('dialog').querySelector('[data-result-feedback]');
+    feedback.removeAttribute('data-tone');
+    feedback.textContent='정산을 취소하는 중…';
+    return runRemote(async()=>{
+      const opened=await retryableRpc('oceans_reopen_settlement',{p_game:game.no,p_closed_at:game.closedAt});
+      if(!session) return;
+      gameHistory.games=gameHistory.games.filter(item=>item.no!==game.no);
+      data.games=[...data.games.filter(item=>item.no!==game.no),opened];
+      message=`#${game.no} 정산을 취소했습니다. 순위와 프라이즈를 수정한 뒤 다시 정산해 주세요.`;
+      try{await refreshRemote();}
+      catch{message+=' 최신 내역은 새로고침 후 확인해 주세요.';}
+      render();
+      const editButton=Array.from(app.querySelectorAll('[data-action="edit-result"]'))
+        .find(item=>Number(item.dataset.game)===game.no);
+      editButton?.focus();
+    },'정산을 취소하는 중…');
   }
   if(action==='edit-result'){
     const game=liveGames().find(item=>item.no===Number(button.dataset.game));
