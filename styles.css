@@ -401,3 +401,6 @@ tbody tr:hover { background: #fafcfc; }
 [data-game-state="closed"] .game-state { color: #495f6d; background: #ebf0f4; }
 .game-results-detail summary { color: #354e5d; padding: 10px 0; font-weight: 700; cursor: pointer; }
 .game-archive .empty-state { grid-column: 1 / -1; }
+
+.game-player-actions { flex-wrap: nowrap; }
+[data-result-editor] h4 { margin: 0; }
