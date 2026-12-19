@@ -493,3 +493,9 @@ tbody tr:hover { background: #fafcfc; }
 .member-password-panel p { margin: 10px 0 20px; color: var(--muted); }
 dialog.member-password-panel { width: min(480px,calc(100% - 32px)); margin: auto; color: var(--ink); }
 dialog.member-password-panel::backdrop { background: #102b38a8; }
+
+.statistics-game { border-top: 1px solid var(--line); }
+.statistics-game summary { padding: 14px 0; cursor: pointer; }
+.statistics-game summary > .small { margin-inline-start: 8px; }
+.statistics-game-points { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; }
+.statistics-game .table { margin-bottom: 12px; }

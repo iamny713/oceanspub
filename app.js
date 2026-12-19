@@ -106,6 +106,65 @@ function pointPage(){
   </div>`;
 }
 
+function initialDailyStatistics(){
+  return {day:announcementDay(new Date()),report:null,error:''};
+}
+let dailyStatistics=initialDailyStatistics();
+
+async function loadDailyStatistics(day){
+  const activeSession=supabaseBackend.sessionId();
+  try{
+    const report=await supabaseBackend.rpc('oceans_daily_game_statistics',{p_day:day});
+    if(supabaseBackend.sessionId()!==activeSession) throw new Error('다시 로그인해 주세요.');
+    return {day,report,error:''};
+  }catch(error){
+    if(error.code==='PGRST202'){
+      return {day,report:null,error:'일별 게임 통계를 보려면 Supabase에 17차 DB 업데이트를 적용해 주세요.'};
+    }
+    throw error;
+  }
+}
+
+function statisticsLedger(rows){
+  return table(['시각 (KST)','회원','구분','포인트','사유'],rows.map(row=>[
+    transactionTime(row.at),escapeHtml(row.nickname),
+    {issue:'발급',award:'지급',buy_in:'차감',revoke:'회수'}[row.kind] ?? '—',
+    points(row.amount),escapeHtml(row.reason)
+  ]),'포인트 내역이 없습니다.',true);
+}
+
+function dailyGameStatistics(){
+  const {day,report,error}=dailyStatistics;
+  return `<section class="panel">
+    <div class="heading"><h2>일별 게임 통계</h2>
+      <form class="row point-stat-form" data-form="daily-statistics">
+        <label>조회 일자 (KST)<input type="date" name="day" value="${escapeHtml(day)}" required></label>
+        <button class="primary">조회</button>
+      </form>
+    </div>
+    ${report?`<div class="stats">
+      <div class="stat"><span>게임 수</span><strong>${format(report.gameCount)}개</strong></div>
+      <div class="stat"><span>방문객</span><strong>${format(report.visitorCount)}명</strong></div>
+    </div>
+    <p class="small">게임을 연 날짜 기준입니다. 삭제된 게임은 집계에서 제외하며, 같은 날 여러 게임에 참여한 회원은 한 명으로 셉니다.</p>`:
+      `<p class="small">${escapeHtml(error)}</p>`}
+  </section>
+  ${report?`<section class="panel">
+    <h2>게임별 포인트 내역</h2>
+    <p class="small">게임을 선택하면 해당 게임의 전체 포인트 이력을 볼 수 있어요.</p>
+    ${report.games.length?report.games.map(game=>`<details class="statistics-game">
+      <summary><strong>${escapeHtml(gameTitle(game))}</strong>
+        <span class="small">${game.cancelled?'삭제됨':game.closedAt?'종료':'진행 중'}${game.cancelled?'':` · 참가 ${format(game.playerCount)}명`}</span>
+        <span class="statistics-game-points"><span>차감 <b>${points(game.deducted)}</b></span>
+          <span>회수 <b>${points(game.recovered)}</b></span><span>지급 <b>${points(game.paid)}</b></span></span>
+      </summary>
+      ${statisticsLedger(game.history)}
+    </details>`).join(''):'<p class="empty-state">이 날짜에 등록된 게임이 없습니다.</p>'}
+  </section>
+  ${report.manualRecoveries.length?`<section class="panel"><h2>수동 포인트 회수</h2>
+    ${statisticsLedger(report.manualRecoveries)}</section>`:''}`:''}`;
+}
+
 const pointStatColumns=[
   ['payment','결제 발급','발급 사유가 결제인 포인트'],
   ['deducted','차감 + 회수','바이인 차감과 수동 회수의 합계'],
@@ -117,6 +176,7 @@ function initialPointStatistics(){
   return {unit:'day',month:today.slice(0,7),year:today.slice(0,4),rows:null,error:''};
 }
 let pointStatistics=initialPointStatistics();
+let pointStatisticsExpanded=false;
 
 async function loadPointStatistics(query){
   const activeSession=supabaseBackend.sessionId();
@@ -179,7 +239,10 @@ function pointStatisticsChart(rows,unit,selected){
 
 function pointStatisticsPage(){
   const {unit,month,year,rows,error,selected}=pointStatistics;
-  return `<div class="page-title"><h1>포인트 통계</h1></div>
+  return `<div class="page-title"><h1>통계</h1></div>
+    ${dailyGameStatistics()}
+    <details class="panel point-stat-details" ${pointStatisticsExpanded?'open':''} data-point-summary>
+      <summary>기간별 포인트 흐름</summary>
     <section class="panel">
       <form class="row point-stat-form" data-form="point-statistics">
         <label>집계 단위<select name="unit">${options([['day','일별'],['month','월별']],unit)}</select></label>
@@ -195,7 +258,7 @@ function pointStatisticsPage(){
       ${table([unit==='day'?'일자 (KST)':'월 (KST)',...pointStatColumns.map(([,label])=>label)],
         rows.map(row=>[escapeHtml(row.period),...pointStatColumns.map(([key])=>points(row[key]))]),
         '조회 기간에 포인트 내역이 없습니다.')}
-      </details>`:`<p class="small">${escapeHtml(error)}</p>`}`;
+      </details>`:`<p class="small">${escapeHtml(error)}</p>`}</details>`;
 
 }
 
@@ -613,6 +676,8 @@ function resetAdmin(){
   pendingRequests.clear();
   allLedger=null;
   pointStatistics=initialPointStatistics();
+  pointStatisticsExpanded=false;
+  dailyStatistics=initialDailyStatistics();
   tab='points';
   selectedMember=undefined;
   directoryQuery='';
@@ -770,7 +835,7 @@ function render(){
   document.body.classList.toggle('admin-shell',Boolean(session));
   header.innerHTML=`<div class="topbar">${brand()}
     ${session?`<nav aria-label="주 메뉴">${[
-      ['points','포인트 관리'],['point-stats','포인트 통계'],['games','게임 진행'],['templates','게임 종류'],['members','회원 관리'],['accounts','계정 발급']
+      ['points','포인트 관리'],['point-stats','통계'],['games','게임 진행'],['templates','게임 종류'],['members','회원 관리'],['accounts','계정 발급']
     ].map(([id,label])=>`<button data-action="tab" data-tab="${id}" aria-current="${tab===id}">${label}</button>`).join('')}</nav>
       <div class="account"><span>관리자</span><button data-action="refresh">새로고침</button><button data-action="logout">로그아웃</button></div>`:''}</div>`;
   app.innerHTML=`<p class="status" role="status">${escapeHtml(message)}</p>`+
@@ -803,7 +868,9 @@ document.addEventListener('click',event=>{
     };
     if(nextTab==='point-stats'){
       return runRemote(async()=>{
-        pointStatistics=await loadPointStatistics(pointStatistics);
+        [dailyStatistics,pointStatistics]=await Promise.all([
+          loadDailyStatistics(dailyStatistics.day),loadPointStatistics(pointStatistics)
+        ]);
         showTab();
       },'포인트 통계를 불러오는 중…');
     }
@@ -861,7 +928,11 @@ document.addEventListener('click',event=>{
   }
   if(action==='refresh'){
     return runRemote(async()=>{
-      if(tab==='point-stats') pointStatistics=await loadPointStatistics(pointStatistics);
+      if(tab==='point-stats'){
+        [dailyStatistics,pointStatistics]=await Promise.all([
+          loadDailyStatistics(dailyStatistics.day),loadPointStatistics(pointStatistics)
+        ]);
+      }
       else await refreshRemote();
       message='';
       render();
@@ -980,6 +1051,10 @@ app.addEventListener('input',event=>{
   if(form?.dataset.form==='entry' && event.target.name==='entryAmount') updateEntryCharge(form);
 });
 
+app.addEventListener('toggle',event=>{
+  if(event.target.matches('[data-point-summary]')) pointStatisticsExpanded=event.target.open;
+},true);
+
 app.addEventListener('change',event=>{
   if(event.target.form?.dataset.form==='point-statistics' && event.target.name==='unit'){
     const unit=event.target.value;
@@ -1038,6 +1113,14 @@ app.addEventListener('submit',event=>{
   event.preventDefault();
   const mode=event.target.dataset.form;
   const values=new FormData(event.target);
+  if(mode==='daily-statistics'){
+    return runRemote(async()=>{
+      dailyStatistics=await loadDailyStatistics(values.get('day'));
+      message='';
+      render();
+      app.querySelector('[data-form="daily-statistics"] [name="day"]')?.focus({preventScroll:true});
+    },'일별 게임 통계를 불러오는 중…');
+  }
   if(mode==='point-statistics'){
     const key=pointStatistics.unit==='day'?'month':'year';
     return runRemote(async()=>{
