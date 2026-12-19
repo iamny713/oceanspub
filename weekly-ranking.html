@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>오션스펍 · 주간랭킹</title>
+<link rel="stylesheet" href="weekly-ranking.css?v=1">
+<script defer src="supabase-browser.js?v=4"></script>
+<script defer src="weekly-ranking.js?v=1"></script>
+</head>
+<body data-view="admin">
+<header class="controls">
+  <a href="admin.html">관리자 화면</a>
+  <div class="week-controls" aria-label="조회할 주">
+    <button type="button" id="previous-week" disabled>이전 주</button>
+    <button type="button" id="current-week" disabled>이번 주</button>
+    <button type="button" id="next-week" disabled>다음 주</button>
+  </div>
+  <button type="button" id="fullscreen">전체화면</button>
+</header>
+<main class="ranking-board">
+  <div class="board-header">
+    <span class="wordmark">OCEANS<span>·</span>PUB</span>
+    <div class="title">
+      <span class="crown" aria-hidden="true">👑</span>
+      <h1><span>주간랭킹</span> OCEANSTAR</h1>
+      <p id="ranking-period"></p>
+    </div>
+  </div>
+  <p id="ranking-status" role="status">주간랭킹을 불러오는 중…</p>
+  <div class="board-grid" id="board-content" hidden>
+    <section class="leaders" aria-labelledby="leader-heading">
+      <h2 id="leader-heading">BEST PLAYERS OF THE WEEK</h2>
+      <ol id="ranking-list"></ol>
+    </section>
+    <div class="rules-and-rewards">
+      <section class="info-panel" aria-labelledby="score-heading">
+        <h2 id="score-heading">랭크 포인트</h2>
+        <div class="score-grid" id="score-grid"></div>
+      </section>
+      <section class="info-panel" aria-labelledby="reward-heading">
+        <h2 id="reward-heading">주간 랭킹 보상</h2>
+        <ol class="reward-grid">
+          <li><strong>1위</strong><div><b>미니 MTT 2회 첫바인 무료</b><span>1주간 방문 시 첫 게임 무료 바인</span></div></li>
+          <li><strong>2위</strong><div><b>미니 MTT 1회 첫바인 무료</b><span>1주간 방문 시 첫 게임 무료 바인</span></div></li>
+          <li><strong>3위</strong><div><span>1주간 방문 시 첫 게임 무료 바인</span></div></li>
+          <li><strong>4위</strong><div><span>오션스 매장 이용권 4장</span></div></li>
+          <li><strong>5위</strong><div><span>오션스 매장 이용권 2장</span></div></li>
+        </ol>
+      </section>
+    </div>
+  </div>
+</main>
+</body>
+</html>
