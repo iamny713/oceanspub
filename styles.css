@@ -403,7 +403,16 @@ tbody tr:hover { background: #fafcfc; }
 .game-archive .empty-state { grid-column: 1 / -1; }
 
 .game-player-actions { flex-wrap: nowrap; }
-[data-result-editor] h4 { margin: 0; }
+.result-dialog {
+  width: min(440px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  color: var(--ink);
+  overflow: auto;
+}
+.result-dialog::backdrop { background: #102b38a8; }
+.result-dialog h2, .result-dialog p { margin: 0; }
+.result-dialog-actions { justify-content: flex-end; }
 
 .member-management {
   display: grid;

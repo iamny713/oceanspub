@@ -249,7 +249,7 @@ function updateEntryRegistration(form){
     const player=game.players.find(item=>item.member===member.id);
     if(kind==='buy') return !player;
     if(kind==='rebuy') return player && player.rank===null;
-    return player && player.rank!==null;
+    return Boolean(player);
   }):[];
   filterMemberPicker(form.querySelector('[data-member-picker]'),eligible.map(member=>[
     member.id,`${member.name} · ${points(balance(member.id))}`
@@ -303,24 +303,23 @@ function templatePage(){
   </div>`;
 }
 
-let resultEditor=null;
-
-function gameResultForm(game){
-  if(resultEditor?.game!==game.no) return '';
-  const player=game.players.find(item=>item.member===resultEditor.member);
-  if(!player) return '';
+function gameResultForm(game,player){
   const taken=new Set(game.players.filter(item=>item.member!==player.member).map(item=>item.rank));
   const ranks=game.players.map((_,index)=>index+1).filter(rank=>!taken.has(rank));
-  return `<form class="stack" data-form="out" data-result-editor>
-    <h4>${escapeHtml(memberName(player.member))} · 순위와 프라이즈</h4>
+  return `<dialog class="panel result-dialog" aria-labelledby="result-dialog-title">
+  <form class="stack" data-form="out" data-result-editor>
+    <h2 id="result-dialog-title">${escapeHtml(memberName(player.member))} · 순위와 프라이즈</h2>
+    <p class="small">${escapeHtml(gameTitle(game))}</p>
     <input type="hidden" name="game" value="${game.no}">
     <input type="hidden" name="member" value="${escapeHtml(player.member)}">
-    <label>순위<select name="rank">${options(ranks.map(rank=>[rank,`${rank}위`]),player.rank ?? ranks.at(-1))}</select></label>
+    <label>순위<select name="rank" autofocus>${options(ranks.map(rank=>[rank,`${rank}위`]),player.rank ?? ranks.at(-1))}</select></label>
     <label>프라이즈 P<input name="prize" type="number" min="0" step="1" required></label>
     <p class="small">게임을 종료하면 저장한 프라이즈를 한 번에 지급합니다.</p>
-    <div class="row"><button class="primary">결과 저장</button>
-      <button type="button" data-action="close-result-editor">닫기</button></div>
-  </form>`;
+    <p class="status" role="status" data-result-feedback></p>
+    <div class="row result-dialog-actions"><button type="button" data-action="close-result-editor">닫기</button>
+      <button type="submit" class="primary">결과 저장</button></div>
+  </form>
+</dialog>`;
 }
 
 function gameCard(game){
@@ -356,7 +355,6 @@ function gameCard(game){
       </div>`]:[])
     ]),game.closed?'기록된 참가자가 없습니다.':'참가 회원을 등록해 주세요.')}
     ${game.closed?'</details>':''}
-    ${canEdit?gameResultForm(game):''}
     ${!canEdit && !game.closed && open.length?`<form class="stack" data-form="out">
       <input type="hidden" name="game" value="${game.no}">
       ${memberPicker('아웃 회원',open.map(player=>[player.member,memberName(player.member)]))}
@@ -619,7 +617,6 @@ function resetAdmin(){
   selectedMember=undefined;
   directoryQuery='';
   entrySelection={game:'',kind:'buy'};
-  resultEditor=null;
   gameHistory=emptyHistory(announcementDay(new Date()));
   memberHistory=emptyHistory();
   announcementOpen=false;
@@ -737,7 +734,6 @@ async function remoteSubmit(mode,values){
           ?{rank:payload.p_rank,score:rule?.score ?? 0,prize:payload.p_prize}
           :{rank:null,score:null,prize:null});
       }
-      resultEditor=null;
       status=mode==='out'?'결과를 저장했습니다.':'아웃을 취소했습니다.';
     }
   }
@@ -747,6 +743,11 @@ async function remoteSubmit(mode,values){
   catch { message+= ' 목록을 갱신하려면 새로고침 버튼을 눌러 주세요.'; }
   ledgerKind='';
   render();
+  if(mode==='out' && data.editableResults){
+    const trigger=Array.from(app.querySelectorAll('[data-action="edit-result"]')).find(button=>
+      button.dataset.game===get('game') && button.dataset.member===get('member'));
+    trigger?.focus({preventScroll:true});
+  }
 }
 
 function showPrizeFields(form,useSaved=false){
@@ -885,16 +886,19 @@ document.addEventListener('click',event=>{
     });
   }
   if(action==='edit-result'){
-    resultEditor={game:Number(button.dataset.game),member:button.dataset.member};
-    render();
-    const editor=app.querySelector('[data-result-editor]');
-    editor?.scrollIntoView({block:'nearest'});
-    editor?.elements.rank?.focus({preventScroll:true});
+    const game=liveGames().find(item=>item.no===Number(button.dataset.game));
+    const player=game?.players.find(item=>item.member===button.dataset.member);
+    if(!player) return;
+    app.insertAdjacentHTML('beforeend',gameResultForm(game,player));
+    const dialog=app.lastElementChild;
+    showPrizeFields(dialog.querySelector('form'),true);
+    dialog.addEventListener('cancel',event=>{if(remotePending) event.preventDefault();});
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    dialog.showModal();
     return;
   }
   if(action==='close-result-editor'){
-    resultEditor=null;
-    render();
+    button.closest('dialog').close();
     return;
   }
   if(action==='undo-result'){
@@ -1041,6 +1045,16 @@ app.addEventListener('submit',event=>{
       message='';
       render();
     },'포인트 통계를 불러오는 중…');
+  }
+  if(event.target.hasAttribute('data-result-editor')){
+    if(remotePending) return;
+    const submit=event.target.querySelector('[type="submit"]');
+    const feedback=event.target.querySelector('[data-result-feedback]');
+    submit.disabled=true;
+    feedback.removeAttribute('data-tone');
+    feedback.textContent='결과를 저장하는 중…';
+    return runRemote(()=>remoteSubmit(mode,values),'결과를 저장하는 중…')
+      .finally(()=>{submit.disabled=false;});
   }
   return runRemote(()=>remoteSubmit(mode,values),mode==='login'?'로그인하는 중…':'변경 내용을 저장하는 중…');
 });
