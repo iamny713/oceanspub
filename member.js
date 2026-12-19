@@ -28,7 +28,7 @@ function memberPage(){
 function passwordResetForm(){
   return `<dialog class="panel member-password-panel" aria-labelledby="new-password-heading">
     <h1 id="new-password-heading">새 비밀번호 설정</h1>
-    <p>초기화된 계정입니다. 새 비밀번호를 설정하면 회원 화면을 이용할 수 있습니다.</p>
+    <p>새 비밀번호를 설정하면 회원 화면을 이용할 수 있습니다.</p>
     <p class="status" data-password-feedback role="status"></p>
     <form class="stack" data-form="member-password">
       <label>새 숫자 비밀번호<input name="password" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" required></label>

@@ -559,8 +559,9 @@ function accountPage(){
     <form class="stack" data-form="issue-account">
       <label>계정 유형<select name="role"><option value="member">회원</option><option value="admin">관리자</option></select></label>
       <label><span data-account-name>닉네임</span><input name="name" maxlength="40" autocomplete="off" required></label>
-      <label><span data-account-password>6자리 숫자 비밀번호</span>
-        <input name="password" type="password" inputmode="numeric" pattern="[0-9]{6}" autocomplete="new-password" required></label>
+      <p data-member-password-hint>초기 비밀번호는 <strong>000000</strong>입니다. 회원이 첫 로그인에서 새 비밀번호를 설정합니다.</p>
+      <label data-account-password hidden>비밀번호 (12자 이상)
+        <input name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password" disabled></label>
       <button class="primary">계정 발급</button>
     </form>
   </section>`;
@@ -569,16 +570,14 @@ function accountPage(){
 function setAccountFields(form){
   const isMember=form.elements.role.value==='member';
   form.querySelector('[data-account-name]').textContent=isMember?'닉네임':'관리자 이메일';
-  form.querySelector('[data-account-password]').textContent=isMember?'6자리 숫자 비밀번호':'비밀번호 (12자 이상)';
+  form.querySelector('[data-account-password]').hidden=isMember;
+  form.querySelector('[data-member-password-hint]').hidden=!isMember;
   const name=form.elements.name;
   const password=form.elements.password;
   name.type=isMember?'text':'email';
   name.maxLength=isMember?40:254;
-  password.minLength=isMember?6:12;
-  password.maxLength=isMember?6:72;
-  password.inputMode=isMember?'numeric':'text';
-  if(isMember) password.pattern='[0-9]{6}';
-  else password.removeAttribute('pattern');
+  password.disabled=isMember;
+  password.required=!isMember;
   name.value='';
   password.value='';
 }
@@ -683,8 +682,11 @@ async function remoteSubmit(mode,values){
   let nextMember=selectedMember;
   let status='게임 변경 사항을 저장했습니다.';
   if(mode==='issue-account'){
-    const issued=await supabaseBackend.issueAccount({role:get('role'),name:get('name'),password:get('password')});
-    status=`${issued.name} ${issued.role==='admin'?'관리자':'회원'} 계정을 발급했습니다.`;
+    const account={role:get('role'),name:get('name')};
+    if(account.role==='admin') account.password=get('password');
+    const issued=await supabaseBackend.issueAccount(account);
+    status=issued.role==='admin'?`${issued.name} 관리자 계정을 발급했습니다.`:
+      `${issued.name} 회원 계정을 발급했습니다. 초기 비밀번호는 000000입니다.`;
   }else if(mode==='adjust'){
     const kind=get('kind');
     if(!positiveInteger(get('amount')) || !adjustmentReasons[kind]?.includes(get('reason'))){
