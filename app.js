@@ -107,9 +107,9 @@ function pointPage(){
 }
 
 const pointStatColumns=[
-  ['payment','결제 발급'],
-  ['deducted','차감 + 회수'],
-  ['prize','프라이즈 지급']
+  ['payment','결제 발급','발급 사유가 결제인 포인트'],
+  ['deducted','차감 + 회수','바이인 차감과 수동 회수의 합계'],
+  ['prize','프라이즈 지급','게임 종료 시 지급한 포인트']
 ];
 
 function initialPointStatistics(){
@@ -124,7 +124,9 @@ async function loadPointStatistics(query){
   try{
     const rows=await supabaseBackend.rpc('oceans_point_statistics',{p_unit:query.unit,p_period:period});
     if(supabaseBackend.sessionId()!==activeSession) throw new Error('다시 로그인해 주세요.');
-    return {...query,rows,error:''};
+    const selected=rows.find(row=>row.period===(query.unit==='day'?announcementDay(new Date()):announcementDay(new Date()).slice(0,7)))
+      ?? rows.find(row=>pointStatColumns.some(([key])=>row[key]>0)) ?? rows[0];
+    return {...query,rows,selected:selected?.period,error:''};
   }catch(error){
     if(error.code==='PGRST202'){
       return {...query,rows:null,error:'포인트 통계를 보려면 Supabase에 9차 DB 업데이트를 적용해 주세요.'};
@@ -133,8 +135,50 @@ async function loadPointStatistics(query){
   }
 }
 
+function pointStatisticsTotals(rows){
+  return `<div class="stats point-stat-totals">${pointStatColumns.map(([key,label,description])=>`
+    <section class="stat point-stat-total" data-series="${key}">
+      <span>${label}</span><strong>${points(rows.reduce((total,row)=>total+row[key],0))}</strong>
+      <p class="small">${description}</p>
+    </section>`).join('')}</div>`;
+}
+
+function chartReading(row){
+  if(!row) return '';
+  return `<strong>${escapeHtml(row.period)}</strong><ul>${pointStatColumns.map(([key,label])=>
+    `<li data-series="${key}"><span class="point-series-dot" aria-hidden="true"></span>${label} <b>${points(row[key])}</b></li>`
+  ).join('')}</ul>`;
+}
+
+function pointStatisticsChart(rows,unit,selected){
+  const chronological=rows.slice().reverse();
+  const max=Math.max(0,...rows.flatMap(row=>pointStatColumns.map(([key])=>row[key])));
+  const step=Math.max(1,Math.ceil(max/4));
+  const limit=step*4;
+  return `<section class="panel point-chart-panel">
+    <div class="heading"><h2>${unit==='day'?'일별':'월별'} 포인트 흐름</h2><span class="small">단위 P</span></div>
+    <div class="point-chart-reading" data-chart-reading aria-live="polite">${chartReading(rows.find(row=>row.period===selected))}</div>
+    ${max===0?'<p class="empty-state">이 기간의 집계 대상 거래가 없습니다.</p>':''}
+    <div class="point-chart">
+      <div class="point-chart-scale" aria-hidden="true">${[4,3,2,1,0].map(tick=>`<span>${format(tick*step)}</span>`).join('')}</div>
+      <div class="point-chart-scroll">
+        <div class="point-chart-columns" style="--period-count:${chronological.length}">
+          ${chronological.map(row=>`<button type="button" data-action="point-chart-period"
+            data-period="${escapeHtml(row.period)}" aria-pressed="${row.period===selected}"
+            aria-label="${escapeHtml([row.period,...pointStatColumns.map(([key,label])=>label+' '+points(row[key]))].join(', '))}">
+            <span class="point-chart-bars" aria-hidden="true">${pointStatColumns.map(([key])=>
+              `<span data-series="${key}" style="--bar-height:${row[key]/limit*100}%"></span>`
+            ).join('')}</span>
+            <span class="point-chart-label">${Number(row.period.slice(-2))}${unit==='day'?'일':'월'}</span>
+          </button>`).join('')}
+        </div>
+      </div>
+    </div>
+  </section>`;
+}
+
 function pointStatisticsPage(){
-  const {unit,month,year,rows,error}=pointStatistics;
+  const {unit,month,year,rows,error,selected}=pointStatistics;
   return `<div class="page-title"><h1>포인트 통계</h1></div>
     <section class="panel">
       <form class="row point-stat-form" data-form="point-statistics">
@@ -145,14 +189,14 @@ function pointStatisticsPage(){
         <button class="primary">조회</button>
       </form>
     </section>
-    ${rows?`<div class="stats">${pointStatColumns.map(([key,label])=>stat(label,points(
-      rows.reduce((total,row)=>total+row[key],0)
-    ))).join('')}</div>
-      <section class="panel"><h2>${unit==='day'?'일별':'월별'} 포인트 내역</h2>
+    ${rows?`${pointStatisticsTotals(rows)}
+      ${rows.length?pointStatisticsChart(rows,unit,selected):''}
+      <details class="panel point-stat-details"><summary>${unit==='day'?'일별':'월별'} 포인트 내역</summary>
       ${table([unit==='day'?'일자 (KST)':'월 (KST)',...pointStatColumns.map(([,label])=>label)],
         rows.map(row=>[escapeHtml(row.period),...pointStatColumns.map(([key])=>points(row[key]))]),
         '조회 기간에 포인트 내역이 없습니다.')}
-      </section>`:`<p class="small">${escapeHtml(error)}</p>`}`;
+      </details>`:`<p class="small">${escapeHtml(error)}</p>`}`;
+
 }
 
 function reasonOptions(kind){
@@ -772,6 +816,16 @@ document.addEventListener('click',event=>{
       });
     }
     return showTab();
+  }
+  if(action==='point-chart-period'){
+    const row=pointStatistics.rows?.find(item=>item.period===button.dataset.period);
+    if(!row) return;
+    pointStatistics.selected=row.period;
+    for(const item of app.querySelectorAll('[data-action="point-chart-period"]')){
+      item.setAttribute('aria-pressed',String(item===button));
+    }
+    app.querySelector('[data-chart-reading]').innerHTML=chartReading(row);
+    return;
   }
   if(action==='focus-point-adjustment'){
     const panel=app.querySelector('#point-adjustment');
