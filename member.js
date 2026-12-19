@@ -1,6 +1,7 @@
 'use strict';
 
 let memberId=null;
+let passwordReset=false;
 
 function memberPage(){
   const id=memberId;
@@ -24,19 +25,45 @@ function memberPage(){
       ]),'등록된 빙고·미션이 없습니다.')}</section>`;
 }
 
+function passwordResetForm(){
+  return `<dialog class="panel member-password-panel" aria-labelledby="new-password-heading">
+    <h1 id="new-password-heading">새 비밀번호 설정</h1>
+    <p>초기화된 계정입니다. 새 비밀번호를 설정하면 회원 화면을 이용할 수 있습니다.</p>
+    <p class="status" data-password-feedback role="status"></p>
+    <form class="stack" data-form="member-password">
+      <label>새 숫자 비밀번호<input name="password" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" required></label>
+      <label>새 비밀번호 확인<input name="confirmation" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" required></label>
+      <button class="primary">비밀번호 변경</button>
+      <button type="button" data-action="logout">로그아웃</button>
+    </form>
+  </dialog>`;
+}
+
 function render(){
   document.body.classList.toggle('member-shell',Boolean(memberId));
   header.innerHTML=`<div class="topbar">${brand()}
     ${memberId?`<div class="account"><span>${escapeHtml(memberName(memberId))}</span>
       <button data-action="refresh">새로고침</button><button data-action="logout">로그아웃</button></div>`:''}</div>`;
   app.innerHTML=`<p class="status" role="status">${escapeHtml(message)}</p>`+
-    (memberId?memberPage():loginPage({
+    (passwordReset?passwordResetForm():memberId?memberPage():loginPage({
       subtitle:'내 포인트와 게임 기록',title:'회원 로그인',nameLabel:'닉네임',
       passwordLabel:'숫자 비밀번호',numeric:true
     }));
+  const dialog=app.querySelector('.member-password-panel');
+  if(dialog){
+    dialog.addEventListener('cancel',event=>event.preventDefault());
+    dialog.showModal();
+  }
 }
 
 async function showMember(snapshot){
+  if(snapshot.passwordReset){
+    passwordReset=true;
+    memberId=null;
+    message='';
+    render();
+    return;
+  }
   const activeSession=supabaseBackend.sessionId();
   const id=snapshot.members[0]?.id;
   if(!id) throw new Error('등록된 회원을 찾을 수 없습니다.');
@@ -50,6 +77,7 @@ async function showMember(snapshot){
 
 function resetMember(){
   memberId=null;
+  passwordReset=false;
   ledgerKind='';
   message='';
   render();
@@ -58,6 +86,18 @@ function resetMember(){
 app.addEventListener('submit',event=>{
   event.preventDefault();
   const values=new FormData(event.target);
+  if(event.target.dataset.form==='member-password'){
+    return runRemote(async()=>{
+      const password=values.get('password');
+      if(password!==values.get('confirmation')) throw new Error('새 비밀번호가 서로 일치하지 않습니다.');
+      if(password==='000000') throw new Error('000000과 다른 새 비밀번호를 입력해 주세요.');
+      await supabaseBackend.memberPassword({action:'change',password});
+      supabaseBackend.logout();
+      resetMember();
+      message='비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요.';
+      render();
+    },'비밀번호를 변경하는 중…');
+  }
   return runRemote(async()=>{
     try{
       await showMember(await supabaseBackend.login(values.get('name'),values.get('password')));
@@ -66,6 +106,12 @@ app.addEventListener('submit',event=>{
       throw error;
     }
   },'로그인하는 중…');
+});
+
+app.addEventListener('click',event=>{
+  if(remotePending || !event.target.closest('[data-action="logout"]')) return;
+  supabaseBackend.logout();
+  resetMember();
 });
 
 header.addEventListener('click',event=>{

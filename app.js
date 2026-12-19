@@ -539,7 +539,9 @@ function memberAdmin(){
     </section>
     <div id="member-detail" tabindex="-1">
       ${selected?`<section class="panel hero">
-        <h2>${escapeHtml(selected.name)}</h2><p class="balance-label">사용 가능 포인트</p>
+        <div class="heading"><h2>${escapeHtml(selected.name)}</h2>
+        ${data.memberPasswordReset?`<button type="button" data-action="reset-member-password" data-id="${escapeHtml(selected.id)}">비밀번호 초기화</button>`:''}
+        </div><p class="balance-label">사용 가능 포인트</p>
         <div class="balance">${points(selected.balance)}</div>
       </section>
       <div class="stats member-metrics">${memberMetrics.map(([label,value,unit])=>stat(label,format(value(selected))+unit)).join('')}</div>
@@ -861,6 +863,15 @@ document.addEventListener('click',event=>{
       message='';
       render();
     });
+  }
+  if(action==='reset-member-password'){
+    const member=data.members.find(item=>item.id===button.dataset.id);
+    if(!member || !window.confirm(`${member.name} 회원의 비밀번호를 000000으로 초기화할까요? 기존 로그인은 종료됩니다.`)) return;
+    return runRemote(async()=>{
+      await supabaseBackend.memberPassword({action:'reset',member:member.id});
+      message=`${member.name} 회원의 비밀번호를 000000으로 초기화했습니다. 다음 로그인 때 새 비밀번호를 설정합니다.`;
+      render();
+    },'비밀번호를 초기화하는 중…');
   }
   if(action==='member-detail'){
     return runRemote(async()=>{

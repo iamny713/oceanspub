@@ -126,6 +126,15 @@ const supabaseBackend = (() => {
       endSession();
       throw new Error('이 화면에서 사용할 수 없는 계정입니다.');
     }
+    if(role==='member'){
+      try{
+        const status=await rpc('oceans_member_password_status');
+        if(status==='required') return {passwordReset:true};
+        if(status==='blocked') throw new Error('관리자에게 비밀번호 초기화 상태를 확인해 주세요.');
+      }catch(error){
+        if(error.code!=='PGRST202') throw error;
+      }
+    }
     const snapshot=await rpc('oceans_snapshot');
     if(currentSession().id!==id) throw new Error('다시 로그인해 주세요.');
     return snapshot;
@@ -164,6 +173,7 @@ const supabaseBackend = (() => {
     hasSession:()=>Boolean(session),
     sessionId:()=>session?.id,
     onSessionEnded(callback){onEnded=callback;},
+    memberPassword(body){return authorizedRequest('/functions/v1/member-password',body);},
     issueAccount(body){return authorizedRequest('/functions/v1/issue-account',body);}
   };
 })();

@@ -479,3 +479,8 @@ tbody tr:hover { background: #fafcfc; }
   .point-stat-total strong { margin: 0; overflow-wrap: anywhere; }
   .point-stat-total p { grid-column: 1 / -1; }
 }
+
+.member-password-panel { max-width: 480px; margin: 26px auto; }
+.member-password-panel p { margin: 10px 0 20px; color: var(--muted); }
+dialog.member-password-panel { width: min(480px,calc(100% - 32px)); margin: auto; color: var(--ink); }
+dialog.member-password-panel::backdrop { background: #102b38a8; }

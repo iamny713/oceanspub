@@ -106,7 +106,7 @@ function loginPage({subtitle,title,nameLabel,passwordLabel,numeric=false}){
 
 function fail(text,tone='error'){
   message=text;
-  const status=app.querySelector('[role="status"]');
+  const status=app.querySelector('dialog[open] [data-password-feedback]') ?? app.querySelector('[role="status"]');
   status.textContent=text;
   status.dataset.tone=tone;
 }
