@@ -263,11 +263,18 @@ function gameCard(game){
   const open=game.players.filter(player=>player.rank===null);
   const taken=new Set(game.players.filter(player=>player.rank!==null).map(player=>player.rank));
   const ranks=game.players.map((_,index)=>index+1).filter(rank=>!taken.has(rank));
-  return `<section class="panel">
-    <h2>#${game.no} ${escapeHtml(game.name)}</h2>
-    <p><span class="badge">${game.closed?'종료':game.players.length?'진행 중':'참가 접수'}</span>
-    바이인 ${points(game.buyIn)} · 참가 ${game.players.length}명
+  const state=game.closed?'closed':!game.players.length?'registration':open.length?'live':'settlement';
+  const stateLabel={closed:'종료',registration:'참가 접수',live:'진행 중',settlement:'정산 대기'}[state];
+  return `<section class="panel game-card" data-game-state="${state}">
+    <div class="game-card-heading">
+      <h3>#${game.no} ${escapeHtml(game.name)}</h3>
+      <span class="game-state"><span class="game-state-dot" aria-hidden="true"></span>${stateLabel}</span>
+    </div>
+    ${game.closed && game.closedAt?`<p class="game-closed-time">종료 시각 ${transactionTime(game.closedAt)} (KST)</p>`:''}
+    <p class="game-card-meta">바이인 ${points(game.buyIn)} · 참가 ${game.players.length}명
+    ${!game.closed && game.players.length?` · 남은 인원 <strong>${open.length}명</strong>`:''}
     ${data.entryManagement?` · 엔트리 ${game.entriesUsed} / ${entryLimitLabel(game.entryLimit)}`:''}</p>
+    ${game.closed?`<details class="game-results-detail"><summary>경기 결과 보기</summary>`:''}
     ${table(['회원','상태','순위','프라이즈',...(data.entryManagement?['참가 내역']:[])],game.players.map(player=>[
       escapeHtml(memberName(player.member)),player.rank===null?'참가 중':'아웃 기록',
       player.rank===null?'—':`${player.rank}위`,
@@ -275,7 +282,8 @@ function gameCard(game){
       ...(data.entryManagement?[Object.entries(entryKinds).filter(([key])=>player.entries?.[key])
         .map(([key,label])=>`${label} ${player.entries[key]}회`+
           (key==='buy' && player.firstBuyAmount!=null?` (${points(player.firstBuyAmount)})`:'')).join(' · ') || '—']:[])
-    ]),'참가 회원을 등록해 주세요.')}
+    ]),game.closed?'기록된 참가자가 없습니다.':'참가 회원을 등록해 주세요.')}
+    ${game.closed?'</details>':''}
     ${!game.closed && open.length?`<form class="stack" data-form="out">
       <input type="hidden" name="game" value="${game.no}">
       ${memberPicker('아웃 회원',open.map(player=>[player.member,memberName(player.member)]))}
@@ -413,18 +421,18 @@ function gamePage(){
         ]))}</select></label><button class="primary">등록하고 포인트 차감</button>
       </form>`:'<p class="small">참가 접수 중인 게임이 없습니다.</p>'}
     </section>
-    <section class="game-live-panel"><h2>진행 중인 게임</h2>
+    <section class="game-live-panel" aria-labelledby="live-games-heading"><div class="heading"><h2 id="live-games-heading">진행 중인 게임</h2><span class="game-live-count">${running.length}개</span></div>
       <div class="games">${running.map(gameCard).join('') || '<p class="empty-state">진행 중인 게임이 없습니다.</p>'}</div>
     </section>
   </div>
-  <section class="panel">
-    <div class="heading"><h2>종료된 게임</h2>
+  <section class="panel game-archive" aria-labelledby="closed-games-heading">
+    <div class="heading"><h2 id="closed-games-heading">종료된 게임 이력</h2>
       ${data.entryManagement?`<div class="row">
         <label>종료일 (KST)<input type="date" data-game-history-date value="${escapeHtml(gameHistory.day)}"></label>
         ${gameHistory.day?'<button type="button" data-action="clear-history-date">전체 날짜</button>':''}
       </div>`:''}
     </div>
-    <div class="grid">${closed.map(gameCard).join('') || '<p class="small">해당하는 종료 게임이 없습니다.</p>'}</div>
+    <div class="grid">${closed.map(gameCard).join('') || '<p class="empty-state">해당하는 종료 게임이 없습니다.</p>'}</div>
     ${data.entryManagement && (closed.length || gameHistory.cursors.length>1)?historyControls(gameHistory,'games'):''}
   </section>`;
 
