@@ -17,6 +17,12 @@ const transactionClock=new Intl.DateTimeFormat('sv-SE',{
   timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',
   hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
 });
+const gameDateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'});
+function gameTitle(game){
+  const date=new Date(game.openedAt ?? game.closedAt ?? NaN);
+  const prefix=Number.isNaN(date.getTime())?'':gameDateFormat.format(date)+' · ';
+  return `${prefix}#${game.no} ${game.name}`;
+}
 function transactionTime(value){
   const date=new Date(value ?? NaN);
   if(Number.isNaN(date.getTime())) return '—';
@@ -73,7 +79,7 @@ function finishedResults(id,games=data.games){
 function gameResults(id,games=data.games){
   return table(['게임','종료 시간','순위','순위 점수','획득 포인트'],
     finishedResults(id,games).slice().sort((a,b)=>Date.parse(b.game.closedAt)-Date.parse(a.game.closedAt) || b.game.no-a.game.no).map(({game,player})=>[
-      escapeHtml(`#${game.no} ${game.name}`),game.closedAt?escapeHtml(time(game.closedAt)):'—',`${player.rank}위`,
+      escapeHtml(gameTitle(game)),game.closedAt?escapeHtml(time(game.closedAt)):'—',`${player.rank}위`,
       format(player.score),points(player.prize)
     ]),'아직 종료된 참가 게임이 없습니다.',true);
 }

@@ -404,3 +404,33 @@ tbody tr:hover { background: #fafcfc; }
 
 .game-player-actions { flex-wrap: nowrap; }
 [data-result-editor] h4 { margin: 0; }
+
+.member-management {
+  display: grid;
+  grid-template-columns: minmax(230px, 300px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.member-directory-list { padding: 0; margin: 12px 0 0; list-style: none; max-height: 510px; overflow: auto; }
+.member-directory-list button {
+  display: flex;
+  width: 100%;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  background: var(--paper);
+  border: 1px solid transparent;
+}
+.member-directory-list button:hover { background: #f1f6f6; }
+.member-directory-list button[aria-current="true"] {
+  color: var(--accent-deep);
+  background: var(--accent-wash);
+}
+.member-directory-list button span { overflow-wrap: anywhere; }
+.member-directory-list button strong { white-space: nowrap; }
+.member-metrics { grid-template-columns: repeat(auto-fit,minmax(min(100%,105px),1fr)); }
+@media (max-width: 780px) {
+  .member-management { grid-template-columns: minmax(0,1fr); gap: 0; }
+  .member-directory-list { max-height: 240px; }
+}

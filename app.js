@@ -182,7 +182,7 @@ function entryRegistration(running){
   if(!running.length) return '<p class="small">진행 중인 게임이 없습니다.</p>';
   return `<form class="stack" data-form="entry">
     <label>게임 번호<select name="game">${options(running.map(game=>[
-      game.no,`#${game.no} ${game.name}`
+      game.no,gameTitle(game)
     ]),entrySelection.game)}</select></label>
     <label>등록 유형<select name="kind">${options(Object.entries(entryKinds),entrySelection.kind)}</select></label>
     ${memberPicker('회원')}
@@ -289,7 +289,7 @@ function gameCard(game){
   const stateLabel={closed:'종료',registration:'참가 접수',live:'진행 중',settlement:'정산 대기'}[state];
   return `<section class="panel game-card" data-game-state="${state}">
     <div class="game-card-heading">
-      <h3>#${game.no} ${escapeHtml(game.name)}</h3>
+      <h3>${escapeHtml(gameTitle(game))}</h3>
       <span class="game-state"><span class="game-state-dot" aria-hidden="true"></span>${stateLabel}</span>
     </div>
     ${game.closed && game.closedAt?`<p class="game-closed-time">종료 시각 ${transactionTime(game.closedAt)} (KST)</p>`:''}
@@ -333,7 +333,7 @@ function emptyHistory(day=''){
   return {day,games:[],next:null,cursors:[null]};
 }
 
-let gameHistory=emptyHistory();
+let gameHistory=emptyHistory(announcementDay(new Date()));
 let memberHistory=emptyHistory();
 
 async function loadHistory(state,member=null){
@@ -429,7 +429,8 @@ async function copyAnnouncement(){
 function gamePage(){
   const running=liveGames();
   const accepting=running.filter(game=>game.players.every(player=>player.rank===null));
-  const closed=data.entryManagement?gameHistory.games:data.games.filter(game=>game.closed).slice().reverse();
+  const closed=data.entryManagement?gameHistory.games:data.games.filter(game=>
+    game.closedAt && announcementDay(new Date(game.closedAt))===gameHistory.day).slice().reverse();
   return `<div class="page-title heading"><div><h1>게임 진행</h1><p>게임을 열고 바이인과 순위를 기록한 뒤 프라이즈를 지급합니다.</p></div>
     <button type="button" data-action="toggle-announcement" aria-expanded="${announcementOpen}">카톡 현황 문구</button></div>
     ${announcementPanel()}<div class="game-work-grid">
@@ -446,7 +447,7 @@ function gamePage(){
       ${data.entryManagement?entryRegistration(running):accepting.length?`<form class="stack" data-form="buy">
         ${memberPicker('회원',memberChoices())}
         <label>게임 번호<select name="game">${options(accepting.map(game=>[
-          game.no,`#${game.no} ${game.name} · ${points(game.buyIn)}`
+          game.no,`${gameTitle(game)} · ${points(game.buyIn)}`
         ]))}</select></label><button class="primary">등록하고 포인트 차감</button>
       </form>`:'<p class="small">참가 접수 중인 게임이 없습니다.</p>'}
     </section>
@@ -458,7 +459,7 @@ function gamePage(){
     <div class="heading"><h2 id="closed-games-heading">종료된 게임 이력</h2>
       ${data.entryManagement?`<div class="row">
         <label>종료일 (KST)<input type="date" data-game-history-date value="${escapeHtml(gameHistory.day)}"></label>
-        ${gameHistory.day?'<button type="button" data-action="clear-history-date">전체 날짜</button>':''}
+        <button type="button" data-action="today-history">오늘</button>
       </div>`:''}
     </div>
     <div class="grid">${closed.map(gameCard).join('') || '<p class="empty-state">해당하는 종료 게임이 없습니다.</p>'}</div>
@@ -467,24 +468,43 @@ function gamePage(){
 
 }
 
+let directoryQuery='';
+
+const memberMetrics=[
+  ['종료 경기',member=>member.matches ?? finishedResults(member.id).length,'회'],
+  ['우승',member=>member.wins ?? finishedResults(member.id).filter(({player})=>player.rank===1).length,'회'],
+  ['누적 순위 점수',member=>member.score ?? finishedResults(member.id).reduce((sum,{player})=>sum+player.score,0),'점']
+];
+
+function matchesDirectory(member){
+  return member.name.normalize('NFC').toLowerCase().includes(directoryQuery.trim().normalize('NFC').toLowerCase());
+}
+
 function memberAdmin(){
-  return `<div class="page-title"><h1>회원 관리</h1></div><section class="panel" data-member-directory>
-    <div class="heading"><h2>회원별 잔액과 성적</h2>
-      <label>닉네임 검색<input type="search" data-directory-search placeholder="닉네임 입력" autocomplete="off"></label>
-    </div>
-    ${table(['닉네임','포인트','종료 경기','우승','순위 점수','상세'],data.members.map(member=>{
-      const results=finishedResults(member.id);
-      return [escapeHtml(member.name),points(balance(member.id)),member.matches ?? results.length,
-        member.wins ?? results.filter(({player})=>player.rank===1).length,
-        member.score ?? results.reduce((sum,{player})=>sum+player.score,0),
-        `<button type="button" data-action="member-detail" data-id="${member.id}">보기</button>`];
-    }),'등록된 회원이 없습니다.',true)}
-    <p class="empty-state" data-directory-empty hidden>검색 결과가 없습니다.</p>
-  </section><div class="grid" id="member-detail" tabindex="-1">
-    <section class="panel"><h2>${escapeHtml(memberName(selectedMember))} · 경기 결과</h2>${gameResults(selectedMember,data.entryManagement?memberHistory.games:data.games)}
-      ${data.entryManagement && (memberHistory.games.length || memberHistory.cursors.length>1)?historyControls(memberHistory,'member'):''}
+  const selected=data.members.find(member=>member.id===selectedMember);
+  return `<div class="page-title"><h1>회원 관리</h1></div><div class="member-management">
+    <section class="panel member-directory" data-member-directory>
+      <div class="heading"><h2>회원 목록</h2><span class="small" data-directory-count aria-live="polite">${data.members.filter(matchesDirectory).length}명</span></div>
+      <label>닉네임 검색<input type="search" data-directory-search placeholder="닉네임 입력" autocomplete="off" value="${escapeHtml(directoryQuery)}"></label>
+      <ul class="member-directory-list">${data.members.map(member=>`<li data-directory-member="${escapeHtml(member.id)}" ${matchesDirectory(member)?'':'hidden'}>
+        <button type="button" data-action="member-detail" data-id="${escapeHtml(member.id)}" aria-current="${member.id===selectedMember}">
+          <span>${escapeHtml(member.name)}</span><strong>${points(member.balance)}</strong>
+        </button>
+      </li>`).join('')}</ul>
+      <p class="empty-state" data-directory-empty ${data.members.some(matchesDirectory)?'hidden':''}>${data.members.length?'검색 결과가 없습니다.':'등록된 회원이 없습니다.'}</p>
     </section>
-    <section class="panel"><div class="heading"><h2>포인트 이력</h2>${ledgerFilter()}</div>${ledgerView(selectedMember)}</section>
+    <div id="member-detail" tabindex="-1">
+      ${selected?`<section class="panel hero">
+        <h2>${escapeHtml(selected.name)}</h2><p class="balance-label">사용 가능 포인트</p>
+        <div class="balance">${points(selected.balance)}</div>
+      </section>
+      <div class="stats member-metrics">${memberMetrics.map(([label,value,unit])=>stat(label,format(value(selected))+unit)).join('')}</div>
+      <section class="panel"><h2>경기 결과</h2>${gameResults(selectedMember,data.entryManagement?memberHistory.games:data.games)}
+        ${data.entryManagement && (memberHistory.games.length || memberHistory.cursors.length>1)?historyControls(memberHistory,'member'):''}
+      </section>
+      <section class="panel"><div class="heading"><h2>포인트 이력</h2>${ledgerFilter()}</div>${ledgerView(selectedMember)}</section>`
+        :'<p class="empty-state">등록된 회원의 잔액과 경기 결과를 여기에서 확인할 수 있습니다.</p>'}
+    </div>
   </div>`;
 }
 
@@ -552,9 +572,10 @@ function resetAdmin(){
   pointStatistics=initialPointStatistics();
   tab='points';
   selectedMember=undefined;
+  directoryQuery='';
   entrySelection={game:'',kind:'buy'};
   resultEditor=null;
-  gameHistory=emptyHistory();
+  gameHistory=emptyHistory(announcementDay(new Date()));
   memberHistory=emptyHistory();
   announcementOpen=false;
   announcementDraft=null;
@@ -742,7 +763,7 @@ document.addEventListener('click',event=>{
     }
     if((data.entryManagement && nextTab==='games') || (nextTab==='members' && selectedMember)){
       return runRemote(async()=>{
-        if(nextTab==='games') gameHistory=await loadHistory(emptyHistory(gameHistory.day));
+        if(nextTab==='games') gameHistory=await loadHistory(emptyHistory(announcementDay(new Date())));
         else{
           data.ledger=await supabaseBackend.rpc('oceans_ledger',{p_member:selectedMember});
           if(data.entryManagement) memberHistory=await loadHistory(emptyHistory(),selectedMember);
@@ -776,8 +797,8 @@ document.addEventListener('click',event=>{
     const forward=action==='history-next';
     return runRemote(()=>button.dataset.scope==='ledger'?navigateAdminLedger(forward):navigateHistory(button.dataset.scope,forward));
   }
-  if(action==='clear-history-date'){
-    return runRemote(async()=>{gameHistory=await loadHistory(emptyHistory());render();});
+  if(action==='today-history'){
+    return runRemote(async()=>{gameHistory=await loadHistory(emptyHistory(announcementDay(new Date())));render();});
   }
   if(action==='refresh'){
     return runRemote(async()=>{
@@ -793,7 +814,7 @@ document.addEventListener('click',event=>{
       render();
       const detail=app.querySelector('#member-detail');
       detail?.focus({preventScroll:true});
-      detail?.scrollIntoView({block:'start'});
+      if(window.matchMedia('(max-width: 780px)').matches) detail?.scrollIntoView({block:'start'});
     });
   }
   if(action==='edit-result'){
@@ -865,13 +886,13 @@ document.addEventListener('click',event=>{
 app.addEventListener('input',event=>{
   if(event.target.matches('[data-directory-search]')){
     const directory=event.target.closest('[data-member-directory]');
-    const query=event.target.value.trim().normalize('NFC').toLowerCase();
-    let visible=0;
-    for(const row of directory.querySelectorAll('tbody tr')){
-      row.hidden=!row.cells[0].querySelector('.cell-value').textContent.normalize('NFC').toLowerCase().includes(query);
-      if(!row.hidden) visible++;
+    directoryQuery=event.target.value;
+    const matches=new Set(data.members.filter(matchesDirectory).map(member=>member.id));
+    for(const item of directory.querySelectorAll('[data-directory-member]')){
+      item.hidden=!matches.has(item.dataset.directoryMember);
     }
-    directory.querySelector('[data-directory-empty]').hidden=visible>0 || !query;
+    directory.querySelector('[data-directory-count]').textContent=`${matches.size}명`;
+    directory.querySelector('[data-directory-empty]').hidden=matches.size>0;
     return;
   }
   if(event.target.id==='kakao-message'){
@@ -909,7 +930,7 @@ app.addEventListener('change',event=>{
     });
   }
   if(event.target.matches('[data-game-history-date]')){
-    const day=event.target.value;
+    const day=event.target.value || announcementDay(new Date());
     event.target.value=gameHistory.day;
     return runRemote(async()=>{gameHistory=await loadHistory(emptyHistory(day));render();});
   }
