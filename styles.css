@@ -71,8 +71,11 @@ h1[tabindex="-1"]:focus, #member-detail:focus { outline: none; }
 .account { margin-left: auto; color: var(--muted); font-size: .86rem; }
 .account > span { font-weight: 700; }
 .account button { background: var(--paper); min-height: 36px; font-size: .86rem; }
-.topbar nav { display: grid; gap: 5px; }
-.topbar nav button {
+.topbar nav { display: grid; gap: 18px; min-width: 0; }
+.nav-group { display: grid; gap: 5px; min-width: 0; }
+.nav-group + .nav-group { border-top: 1px solid var(--line); padding-top: 14px; }
+.nav-group h2 { grid-column: 1 / -1; margin: 0; padding: 0 9px 4px; color: var(--muted); font-size: .77rem; letter-spacing: 0; }
+.topbar nav button, .topbar nav .nav-link {
   color: var(--muted);
   border-color: transparent;
   background: transparent;
@@ -80,7 +83,8 @@ h1[tabindex="-1"]:focus, #member-detail:focus { outline: none; }
   white-space: nowrap;
   position: relative;
 }
-.topbar nav button:hover { background: #f1f6f6; color: var(--ink); }
+.topbar nav .nav-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 15px; border-radius: 12px; font-weight: 700; text-decoration: none; }
+.topbar nav button:hover, .topbar nav .nav-link:hover { background: #f1f6f6; color: var(--ink); }
 .topbar nav button[aria-current="true"] { color: var(--accent-deep); background: var(--accent-wash); }
 
 main { max-width: 1280px; padding: 34px 30px; margin: auto; }
@@ -322,7 +326,8 @@ tbody tr:hover { background: #fafcfc; }
 }
 @media (max-width: 1039px) {
   .admin-shell .topbar { flex-wrap: wrap; row-gap: 10px; }
-  .admin-shell .topbar nav { order: 1; grid-template-columns: repeat(6,minmax(0,1fr)); width: 100%; }
+  .admin-shell .topbar nav { order: 1; width: 100%; }
+  .admin-shell .topbar .nav-group { grid-template-columns: repeat(6,minmax(0,1fr)); }
   .admin-shell .topbar nav button { text-align: center; }
 }
 @media (max-width: 780px) {
@@ -330,7 +335,8 @@ tbody tr:hover { background: #fafcfc; }
   .topbar { padding: 12px 17px; }
   .work-grid, .grid, .game-work-grid { grid-template-columns: minmax(0,1fr); }
   .game-work-grid { grid-template-areas: "open" "entry" "live"; }
-  .admin-shell .topbar nav { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .admin-shell .topbar .nav-group { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .topbar nav .nav-link { padding: 7px 5px; font-size: .86rem; }
   .topbar nav button { font-size: .86rem; padding: 7px 5px; min-height: 39px; }
   .heading { flex-wrap: wrap; }
   .point-overview { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
@@ -504,7 +510,3 @@ dialog.member-password-panel::backdrop { background: #102b38a8; }
 [data-series="visitorCount"] { --series: #485cb3; }
 
 .settlement-dialog { width: min(620px, calc(100% - 24px)); }
-
-.ranking-launch { color: var(--accent-deep); font-weight: 750; text-decoration: none; padding: 7px; }
-.ranking-launch:hover { text-decoration: underline; }
-@media (min-width: 1040px) { .ranking-launch { grid-column: 1 / -1; } }

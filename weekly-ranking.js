@@ -29,15 +29,17 @@ function element(tag,text,className){
 
 function renderRanking(){
   period.textContent=`${dateTime.format(new Date(report.startsAt))} ~ ${dateTime.format(new Date(report.endsAt))} KST`;
-  leaders.replaceChildren(...report.ranking.map(row=>{
+  const ranked = report.ranking.filter(row=>row.score!==0);
+  leaders.replaceChildren(...ranked.map((row,index)=>{
     const item=element('li');
-    item.dataset.place=row.rank;
-    item.append(element('strong',`${row.rank}위`,'place'),
+    const rank=index+1;
+    item.dataset.place=rank;
+    item.append(element('strong',`${rank}위`,'place'),
       element('span',row.nicknames.join(', '),'nicknames'),
       element('b',`${scoreNumber.format(row.score)}점`,'score'));
     return item;
   }));
-  if(!report.ranking.length) leaders.append(element('li','집계된 경기 결과가 없습니다.','ranking-empty'));
+  if(!ranked.length) leaders.append(element('li','집계된 경기 결과가 없습니다.','ranking-empty'));
   scoreGrid.replaceChildren(...report.templates.map(template=>{
     const card=element('div',null,'score-card');
     const rules=element('ul');

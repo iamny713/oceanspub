@@ -911,10 +911,19 @@ function showPrizeFields(form,useSaved=false){
 function render(){
   document.body.classList.toggle('admin-shell',Boolean(session));
   header.innerHTML=`<div class="topbar">${brand()}
-    ${session?`<nav aria-label="주 메뉴">${[
-      ['points','포인트 관리'],['point-stats','통계'],['games','게임 진행'],['templates','게임 종류'],['members','회원 관리'],['accounts','계정 발급']
-    ].map(([id,label])=>`<button data-action="tab" data-tab="${id}" aria-current="${tab===id}">${label}</button>`).join('')}</nav>
-      <div class="account"><span>관리자</span><a class="ranking-launch" href="weekly-ranking.html" target="_blank" rel="noopener">주간랭킹 ↗</a><button data-action="refresh">새로고침</button><button data-action="logout">로그아웃</button></div>`:''}</div>`;
+    ${session?`<nav aria-label="주 메뉴">
+      <div class="nav-group" role="group" aria-labelledby="shop-nav-heading">
+        <h2 id="shop-nav-heading">매장 관리</h2>
+        ${[
+          ['points','포인트 관리'],['point-stats','통계'],['games','게임 진행'],['templates','게임 종류'],['members','회원 관리'],['accounts','계정 발급']
+        ].map(([id,label])=>`<button data-action="tab" data-tab="${id}" aria-current="${tab===id}">${label}</button>`).join('')}
+      </div>
+      <div class="nav-group" role="group" aria-labelledby="ranking-nav-heading">
+        <h2 id="ranking-nav-heading">미션과 랭킹 관리</h2>
+        <a class="nav-link" href="weekly-ranking.html" target="_blank" rel="noopener">주간랭킹 <span aria-hidden="true">↗</span></a>
+      </div>
+    </nav>
+      <div class="account"><span>관리자</span><button data-action="refresh">새로고침</button><button data-action="logout">로그아웃</button></div>`:''}</div>`;
   app.innerHTML=`<p class="status" role="status">${escapeHtml(message)}</p>`+
     (!session?loginPage({subtitle:'회원 · 포인트 · 게임 운영',title:'관리자 로그인',nameLabel:'관리자 이메일',passwordLabel:'비밀번호'}):
       ({games:gamePage,templates:templatePage,points:pointPage,'point-stats':pointStatisticsPage,members:memberAdmin,accounts:accountPage})[tab]());
