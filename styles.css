@@ -499,3 +499,6 @@ dialog.member-password-panel::backdrop { background: #102b38a8; }
 .statistics-game summary > .small { margin-inline-start: 8px; }
 .statistics-game-points { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; }
 .statistics-game .table { margin-bottom: 12px; }
+
+[data-series="gameCount"] { --series: #147566; }
+[data-series="visitorCount"] { --series: #485cb3; }
