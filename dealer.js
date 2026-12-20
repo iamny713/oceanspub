@@ -3,6 +3,9 @@
 let snapshot=null;
 let branches=[];
 let pendingOpen=null;
+let entryMembers=[];
+const entryRequests=new Map();
+const entryKinds={buy:'바인',rebuy:'리바인',reentry:'리엔트리'};
 
 function gameLabel(game){
   return gameTitle({...game,no:game.id});
@@ -33,8 +36,12 @@ function renderDealer(){
     ${snapshot.dealerName && !snapshot.activeBranch && snapshot.templates.length?'<button type="button" class="primary" data-dealer="open">게임 등록</button>':''}</div>
     <section class="panel dealer-games">
     ${game?`<h2>${escapeHtml(gameLabel(game))}</h2>
+      ${game.buyIn!==undefined?`<div class="dealer-entry-bar">
+        <p>기본 바이인 ${points(game.buyIn)} · 엔트리 ${game.entriesUsed} / ${game.entryLimit ?? '무제한'}</p>
+        <button type="button" class="primary" data-dealer="entry">바이인 등록</button>
+      </div>`:''}
       <div class="dealer-participants"><h2>참가자</h2><span>입력 완료 ${game.players.filter(player=>player.rank!==null).length} / ${game.players.length}명</span></div>
-      ${game.players.length?`<ul class="dealer-players">${playerRows(game)}</ul>`:'<p class="empty-state">관리자가 바이인을 등록하면 참가자가 표시됩니다.</p>'}
+      ${game.players.length?`<ul class="dealer-players">${playerRows(game)}</ul>`:'<p class="empty-state">바이인을 등록하면 참가자가 여기에 표시됩니다.</p>'}
       <div class="dealer-handoff">
         <p>${ready?'결과를 관리자에게 전달합니다.':'모든 참가자의 순위와 프라이즈를 입력하면 완료할 수 있습니다.'}</p>
         <button type="button" class="primary" data-dealer="complete" ${ready?'':'disabled'}>입력 완료</button>
@@ -71,6 +78,61 @@ function openGameDialog(){
     <label>최대 엔트리<input name="limit" type="number" inputmode="numeric" min="1" max="2147483647" placeholder="비워두면 무제한" value="${snapshot.templates[0].entryLimit ?? ''}"></label>
     <button class="primary">게임 열기</button>
   </form>`);
+}
+
+function renderEntryMembers(form){
+  const game=snapshot.games[0];
+  const kind=form.elements.kind.value;
+  const query=form.elements.search.value.trim().normalize('NFC').toLocaleLowerCase('ko-KR');
+  const players=new Map(game.players.map(player=>[player.id,player]));
+  const atLimit=kind!=='rebuy' && game.entryLimit!==null && game.entriesUsed>=game.entryLimit;
+  const previous=form.elements.member.value;
+  const choices=atLimit?[]:entryMembers.filter(member=>{
+    const player=players.get(member.id);
+    const eligible=kind==='buy'?!player:kind==='rebuy'?player?.rank===null:Boolean(player);
+    return eligible && member.nickname.normalize('NFC').toLocaleLowerCase('ko-KR').includes(query);
+  });
+  form.elements.member.innerHTML=options([
+    ['',atLimit?'남은 엔트리 없음':choices.length?'회원 선택':'등록 가능한 회원 없음'],
+    ...choices.map(member=>[member.id,member.nickname])
+  ],previous);
+  form.elements.member.disabled=!choices.length;
+  form.querySelector('button[type="submit"]').disabled=!choices.length;
+  form.querySelector('[data-entry-label]').textContent=entryKinds[kind]+' 등록';
+}
+
+async function openEntryDialog(game){
+  const active=supabaseBackend.sessionId();
+  entryMembers=await supabaseBackend.rpc('oceans_dealer_entry_members',{p_game:game.id});
+  if(active!==supabaseBackend.sessionId()) return;
+  showDialog('바이인 등록',`<form class="stack" data-form="entry">
+    <label>등록 유형<select name="kind">${options(Object.entries(entryKinds),'buy')}</select></label>
+    <label>닉네임 검색<input name="search" type="search" placeholder="닉네임 입력" autocomplete="off" autofocus></label>
+    <label><span id="dealer-entry-member-label">회원</span><select name="member" aria-labelledby="dealer-entry-member-label" required></select></label>
+    <p>${game.buyIn===0?'무료 등록':`등록 시 ${points(game.buyIn)} 차감`}</p>
+    <button type="submit" class="primary" data-entry-label>바인 등록</button>
+  </form>`);
+  renderEntryMembers(app.querySelector('[data-form="entry"]'));
+  app.querySelector('[data-form="entry"] input').focus();
+}
+
+async function saveEntry(values){
+  const game=snapshot.games[0];
+  const kind=values.get('kind');
+  const member=values.get('member');
+  const key=JSON.stringify([game.id,kind,member]);
+  if(!entryRequests.has(key)) entryRequests.set(key,crypto.randomUUID());
+  await supabaseBackend.rpc('oceans_register_game_entry',{
+    p_game:game.id,p_member:member,p_kind:kind,p_request_id:entryRequests.get(key)
+  });
+  entryRequests.delete(key);
+  if(!snapshot) return;
+  const player=game.players.find(item=>item.id===member);
+  if(kind==='buy') game.players.push({id:member,nickname:entryMembers.find(item=>item.id===member).nickname,rank:null,prize:null});
+  if(kind==='reentry' && player) Object.assign(player,{rank:null,prize:null});
+  if(kind!=='rebuy') game.entriesUsed+=1;
+  await updateAfterWrite(entryKinds[kind]+'을 등록했습니다.');
+  app.querySelector('[data-dealer="entry"]')?.focus();
 }
 
 function editPlayer(game,player){
@@ -119,6 +181,7 @@ document.addEventListener('click',event=>{
   const game=snapshot?.games[0];
   if(playerButton && game) return editPlayer(game,game.players.find(item=>item.id===playerButton.dataset.player));
   switch(event.target.closest('[data-dealer]')?.dataset.dealer){
+    case 'entry': return runRemote(()=>openEntryDialog(game),'회원 목록을 불러오는 중…');
     case 'open': return openGameDialog();
     case 'complete': return showDialog('입력 완료',`<form class="stack" data-form="complete">
       <p>저장한 결과를 관리자에게 전달합니다. 이후 정산과 수정은 관리자 화면에서 진행합니다.</p>
@@ -131,9 +194,17 @@ document.addEventListener('click',event=>{
   }
 });
 
+app.addEventListener('input',event=>{
+  if(event.target.name==='search' && event.target.form?.dataset.form==='entry'){
+    renderEntryMembers(event.target.form);
+  }
+});
+
 app.addEventListener('change',event=>{
   const field=event.target;
-  if(field.name==='template' && field.form?.dataset.form==='new-game'){
+  if(field.name==='kind' && field.form?.dataset.form==='entry'){
+    renderEntryMembers(field.form);
+  }else if(field.name==='template' && field.form?.dataset.form==='new-game'){
     field.form.elements.limit.value=snapshot.templates.find(item=>item.id===field.value).entryLimit ?? '';
   }else if(field.name==='rank' && field.form?.dataset.form==='result'){
     const game=snapshot.games[0];
@@ -150,6 +221,7 @@ app.addEventListener('submit',event=>{
   if(form.dataset.form==='login'){
     return runRemote(()=>connectDealer(()=>supabaseBackend.login(values.get('name'),values.get('password'))),'로그인하는 중…');
   }
+  if(form.dataset.form==='entry') return runRemote(()=>saveEntry(values),'바이인을 등록하는 중…');
   if(form.dataset.form==='complete'){
     return runRemote(async()=>{
       const game=snapshot.games[0];
@@ -181,6 +253,8 @@ function resetDealer(){
   snapshot=null;
   branches=[];
   pendingOpen=null;
+  entryMembers=[];
+  entryRequests.clear();
   message='';
   renderDealer();
 }

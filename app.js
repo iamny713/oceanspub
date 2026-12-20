@@ -472,7 +472,7 @@ function gameCard(game){
       <span class="game-state"><span class="game-state-dot" aria-hidden="true"></span>${stateLabel}</span>
     </div>
     ${game.closed && game.closedAt?`<p class="game-closed-time">종료 시각 ${transactionTime(game.closedAt)} (KST)</p>`:''}
-    ${game.dealerName?`<p class="game-card-meta">담당 딜러 <strong>${escapeHtml(game.dealerName)}</strong></p>`:''}
+    ${'dealerName' in game?`<p class="game-card-meta">담당 딜러 <strong>${escapeHtml(game.dealerName ?? '미지정')}</strong></p>`:''}
     <p class="game-card-meta">바이인 ${points(game.buyIn)} · 참가 ${game.players.length}명
     ${!game.closed && game.players.length?` · 남은 인원 <strong>${open.length}명</strong>`:''}
     ${data.entryManagement?` · 엔트리 ${game.entriesUsed} / ${entryLimitLabel(game.entryLimit)}`:''}</p>
@@ -610,6 +610,7 @@ async function copyAnnouncement(){
 }
 
 function gamePage(){
+  const namedDealers=(staffAccounts ?? []).filter(account=>account.role==='dealer' && account.name);
   const running=liveGames();
   const accepting=running.filter(game=>game.players.every(player=>player.rank===null));
   const closed=data.entryManagement?gameHistory.games:data.games.filter(game=>
@@ -623,6 +624,9 @@ function gamePage(){
           item.id,`${item.name} · ${points(item.buyIn)}`
         ]))}</select></label>
         ${data.entryManagement?entryLimitField(data.templates[0].entryLimit):''}
+        ${staffAccounts!==null?`<label>담당 딜러 (선택)<select name="dealer">${options([
+          ['','미지정'],...namedDealers.map(account=>[account.id,`${account.name} · ${account.email}`])
+        ],'')}</select></label>`:''}
         <button class="primary">새 게임 생성</button>
       </form>`:'<p>등록된 게임 종류가 없습니다.</p><button type="button" data-action="tab" data-tab="templates">게임 종류 등록</button>'}
     </section>
@@ -891,7 +895,9 @@ async function remoteSubmit(mode,values){
     }
     const entryLimit=get('entryLimit');
     if(data.entryManagement && mode==='open'){
-      await retryableRpc('oceans_open_game',{p_template:payload.p_template,p_entry_limit:entryLimit===''?null:Number(entryLimit)});
+      const open={p_template:payload.p_template,p_entry_limit:entryLimit===''?null:Number(entryLimit)};
+      if(get('dealer')) open.p_dealer=get('dealer');
+      await retryableRpc('oceans_open_game',open);
     }else if(data.entryManagement && mode==='template'){
       delete payload.p_action;
       await supabaseBackend.rpc('oceans_register_template',{...payload,p_entry_limit:entryLimit===''?null:Number(entryLimit)});
@@ -1033,7 +1039,12 @@ document.addEventListener('click',event=>{
     }
     if((data.entryManagement && nextTab==='games') || (nextTab==='members' && selectedMember)){
       return runRemote(async()=>{
-        if(nextTab==='games') gameHistory=await loadHistory(emptyHistory(latestBusinessDay(new Date())));
+        if(nextTab==='games'){
+          [gameHistory]=await Promise.all([
+            loadHistory(emptyHistory(latestBusinessDay(new Date()))),
+            loadStaffAccounts().catch(error=>{if(error.code!=='PGRST202') throw error;})
+          ]);
+        }
         else{
           data.ledger=await supabaseBackend.rpc('oceans_ledger',{p_member:selectedMember});
           if(data.entryManagement) memberHistory=await loadHistory(emptyHistory(),selectedMember);
@@ -1102,6 +1113,7 @@ document.addEventListener('click',event=>{
         ]);
       }
       else if(tab==='accounts') await loadStaffAccounts();
+      else if(tab==='games') await Promise.all([refreshRemote(),loadStaffAccounts()]);
       else await refreshRemote();
       message='';
       render();

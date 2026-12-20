@@ -52,3 +52,9 @@
 .dealer-handoff { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 14px; margin-top: 12px; }
 .dealer-handoff p { color: var(--muted); }
 .dealer-handoff button { min-height: 44px; }
+
+.dealer-entry-bar {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+  padding: 12px; background: var(--accent-wash); border-radius: 12px;
+}
+.dealer-entry-bar button { min-height: 44px; }
