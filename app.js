@@ -107,12 +107,12 @@ function pointPage(){
 }
 
 function initialDailyStatistics(){
-  return {day:announcementDay(new Date()),report:null,error:''};
+  return {day:latestBusinessDay(new Date()),report:null,error:''};
 }
 let dailyStatistics=initialDailyStatistics();
 
 function initialGameStatistics(){
-  const to=announcementDay(new Date());
+  const to=latestBusinessDay(new Date());
   const start=new Date(to+'T00:00:00Z');
   start.setUTCDate(start.getUTCDate()-6);
   return {from:start.toISOString().slice(0,10),to,rows:null,error:''};
@@ -168,7 +168,7 @@ function gameStatisticsChart(){
       <label>종료일 (KST)<input type="date" name="to" value="${escapeHtml(to)}" required></label>
       <button class="primary">조회</button>
     </form>
-    ${rows?`<p class="small">날짜별 게임 수와 방문객 수입니다. 막대를 선택하면 그날의 게임 내역을 볼 수 있어요.</p>
+    ${rows?`<p class="small">당일 19:00~다음 날 06:00 (KST) 기준이에요. 막대를 선택하면 해당 영업일의 게임 내역을 볼 수 있어요.</p>
       <div class="point-chart-reading"><strong>${escapeHtml(selected?.day)}</strong>
         <ul>${gameStatColumns.map(([key,label,unit])=>`<li data-series="${key}">
           <span class="point-series-dot" aria-hidden="true"></span>${label} <b>${format(selected?.[key] ?? 0)}${unit}</b>
@@ -188,12 +188,12 @@ function dailyGameStatistics(){
       <div class="stat"><span>게임 수</span><strong>${format(report.gameCount)}개</strong></div>
       <div class="stat"><span>방문객</span><strong>${format(report.visitorCount)}명</strong></div>
     </div>
-    <p class="small">게임을 연 날짜 기준입니다. 삭제된 게임은 집계에서 제외하며, 같은 날 여러 게임에 참여한 회원은 한 명으로 셉니다.</p>`:
+    <p class="small">해당 영업시간에 열린 게임을 집계해요. 삭제된 게임은 제외하고, 같은 영업일에 여러 게임에 참가한 회원은 한 명으로 셉니다.</p>`:
       `<p class="small">${escapeHtml(error)}</p>`}
   </section>
   ${report?`<section class="panel">
     <h2>게임별 포인트 내역</h2>
-    <p class="small">게임을 선택하면 해당 게임의 전체 포인트 이력을 볼 수 있어요.</p>
+    <p class="small">게임을 선택하면 해당 영업시간의 포인트 이력을 볼 수 있어요.</p>
     ${report.games.length?report.games.map(game=>`<details class="statistics-game">
       <summary><strong>${escapeHtml(gameTitle(game))}</strong>
         <span class="small">${game.cancelled?'삭제됨':game.closedAt?'종료':'진행 중'}${game.cancelled?'':` · 참가 ${format(game.playerCount)}명`}</span>
@@ -214,7 +214,7 @@ const pointStatColumns=[
 ];
 
 function initialPointStatistics(){
-  const today=announcementDay(new Date());
+  const today=latestBusinessDay(new Date());
   return {unit:'day',month:today.slice(0,7),year:today.slice(0,4),rows:null,error:''};
 }
 let pointStatistics=initialPointStatistics();
@@ -226,7 +226,7 @@ async function loadPointStatistics(query){
   try{
     const rows=await supabaseBackend.rpc('oceans_point_statistics',{p_unit:query.unit,p_period:period});
     if(supabaseBackend.sessionId()!==activeSession) throw new Error('다시 로그인해 주세요.');
-    const selected=rows.find(row=>row.period===(query.unit==='day'?announcementDay(new Date()):announcementDay(new Date()).slice(0,7)))
+    const selected=rows.find(row=>row.period===(query.unit==='day'?latestBusinessDay(new Date()):latestBusinessDay(new Date()).slice(0,7)))
       ?? rows.find(row=>pointStatColumns.some(([key])=>row[key]>0)) ?? rows[0];
     return {...query,rows,selected:selected?.period,error:''};
   }catch(error){
@@ -291,6 +291,7 @@ function pointStatisticsPage(){
     <div data-daily-game-details aria-live="polite">${dailyGameStatistics()}</div>
     <details class="panel point-stat-details" ${pointStatisticsExpanded?'open':''} data-point-summary>
       <summary>기간별 포인트 흐름</summary>
+    <p class="small">영업일 기준 · 당일 19:00~다음 날 06:00 (KST)</p>
     <section class="panel">
       <form class="row point-stat-form" data-form="point-statistics">
         <label>집계 단위<select name="unit">${options([['day','일별'],['month','월별']],unit)}</select></label>
@@ -510,7 +511,7 @@ function emptyHistory(day=''){
   return {day,games:[],next:null,cursors:[null]};
 }
 
-let gameHistory=emptyHistory(announcementDay(new Date()));
+let gameHistory=emptyHistory(latestBusinessDay(new Date()));
 let memberHistory=emptyHistory();
 
 async function loadHistory(state,member=null){
@@ -561,7 +562,7 @@ function announcementPanel(){
 async function fetchAnnouncement(){
   const before=announcementDraft;
   const activeSession=supabaseBackend.sessionId();
-  const day=announcementDay(new Date());
+  const day=latestBusinessDay(new Date());
   const snapshot=await supabaseBackend.rpc('oceans_snapshot');
   let closed;
   if(snapshot.entryManagement){
@@ -575,7 +576,7 @@ async function fetchAnnouncement(){
       cursor=page.next;
     }while(cursor);
   }else{
-    closed=snapshot.games.filter(game=>game.closedAt && announcementDay(new Date(game.closedAt))===day);
+    closed=snapshot.games.filter(game=>game.closedAt && eventBusinessDay(new Date(game.closedAt))===day);
   }
   if(supabaseBackend.sessionId()!==activeSession) return;
   if(announcementDraft!==before) throw new Error('작성 중인 문구를 유지했습니다. 최신 현황이 필요하면 다시 만들기를 눌러 주세요.');
@@ -608,7 +609,7 @@ function gamePage(){
   const running=liveGames();
   const accepting=running.filter(game=>game.players.every(player=>player.rank===null));
   const closed=data.entryManagement?gameHistory.games:data.games.filter(game=>
-    game.closedAt && announcementDay(new Date(game.closedAt))===gameHistory.day).slice().reverse();
+    game.closedAt && eventBusinessDay(new Date(game.closedAt))===gameHistory.day).slice().reverse();
   return `<div class="page-title heading"><div><h1>게임 진행</h1><p>게임을 열고 바이인과 순위를 기록한 뒤 프라이즈를 지급합니다.</p></div>
     <button type="button" data-action="toggle-announcement" aria-expanded="${announcementOpen}">카톡 현황 문구</button></div>
     ${announcementPanel()}<div class="game-work-grid">
@@ -636,10 +637,11 @@ function gamePage(){
   <section class="panel game-archive" aria-labelledby="closed-games-heading">
     <div class="heading"><h2 id="closed-games-heading">종료된 게임 이력</h2>
       ${data.entryManagement?`<div class="row">
-        <label>종료일 (KST)<input type="date" data-game-history-date value="${escapeHtml(gameHistory.day)}"></label>
-        <button type="button" data-action="today-history">오늘</button>
+        <label>종료 영업일 (KST)<input type="date" data-game-history-date value="${escapeHtml(gameHistory.day)}"></label>
+        <button type="button" data-action="today-history">최근 영업일</button>
       </div>`:''}
     </div>
+    <p class="small">당일 19:00~다음 날 06:00 (KST)에 종료된 게임입니다.</p>
     <div class="grid">${closed.map(gameCard).join('') || '<p class="empty-state">해당하는 종료 게임이 없습니다.</p>'}</div>
     ${data.entryManagement && (closed.length || gameHistory.cursors.length>1)?historyControls(gameHistory,'games'):''}
   </section>`;
@@ -756,7 +758,7 @@ function resetAdmin(){
   selectedMember=undefined;
   directoryQuery='';
   entrySelection={game:'',kind:'buy'};
-  gameHistory=emptyHistory(announcementDay(new Date()));
+  gameHistory=emptyHistory(latestBusinessDay(new Date()));
   memberHistory=emptyHistory();
   announcementOpen=false;
   announcementDraft=null;
@@ -985,7 +987,7 @@ document.addEventListener('click',event=>{
     }
     if((data.entryManagement && nextTab==='games') || (nextTab==='members' && selectedMember)){
       return runRemote(async()=>{
-        if(nextTab==='games') gameHistory=await loadHistory(emptyHistory(announcementDay(new Date())));
+        if(nextTab==='games') gameHistory=await loadHistory(emptyHistory(latestBusinessDay(new Date())));
         else{
           data.ledger=await supabaseBackend.rpc('oceans_ledger',{p_member:selectedMember});
           if(data.entryManagement) memberHistory=await loadHistory(emptyHistory(),selectedMember);
@@ -1044,7 +1046,7 @@ document.addEventListener('click',event=>{
     return runRemote(()=>button.dataset.scope==='ledger'?navigateAdminLedger(forward):navigateHistory(button.dataset.scope,forward));
   }
   if(action==='today-history'){
-    return runRemote(async()=>{gameHistory=await loadHistory(emptyHistory(announcementDay(new Date())));render();});
+    return runRemote(async()=>{gameHistory=await loadHistory(emptyHistory(latestBusinessDay(new Date())));render();});
   }
   if(action==='refresh'){
     return runRemote(async()=>{
@@ -1231,7 +1233,7 @@ app.addEventListener('change',event=>{
     });
   }
   if(event.target.matches('[data-game-history-date]')){
-    const day=event.target.value || announcementDay(new Date());
+    const day=event.target.value || latestBusinessDay(new Date());
     event.target.value=gameHistory.day;
     return runRemote(async()=>{gameHistory=await loadHistory(emptyHistory(day));render();});
   }

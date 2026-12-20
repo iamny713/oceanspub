@@ -2,27 +2,105 @@
 
 let memberId=null;
 let passwordReset=false;
+let memberTab='points';
+let activityReport=null;
+const memberTabs=[
+  ['points','내 포인트'],['games','게임 현황'],['bingo','월간 빙고'],
+  ['stars','별 미션'],['missions','월간 미션'],['ranking','주간랭킹']
+];
 
 function memberPage(){
   const id=memberId;
   const results=finishedResults(id);
   const wins=results.filter(({player})=>player.rank===1).length;
   const score=results.reduce((sum,{player})=>sum+player.score,0);
-  const awards=data.achievements.filter(item=>item.member===id);
   return `
     <section class="panel hero"><h1>${escapeHtml(memberName(id))}님의 포인트</h1>
       <p class="balance-label">전 지점 공통 잔액</p><div class="balance">${points(balance(id))}</div>
     </section>
-    <nav class="member-shortcuts" aria-label="내 기록">
-      <a href="#point-history">포인트 이력</a><a href="#game-results">게임 성적</a><a href="#achievements">빙고 · 미션</a>
-    </nav>
-    <div class="stats">${stat('종료 게임',results.length+'회')}${stat('우승',wins+'회')}${stat('순위 점수',score+'점')}</div>
+    <div class="stats">${stat('종료 게임',(data.members[0].matches ?? results.length)+'회')}${stat('우승',(data.members[0].wins ?? wins)+'회')}${stat('순위 점수',(data.members[0].score ?? score)+'점')}</div>
     <section class="panel" id="point-history"><div class="heading"><h2>포인트 이력</h2>${ledgerFilter()}</div>${ledgerView(id)}</section>
-    <section class="panel" id="game-results"><h2>게임 성적</h2>${gameResults(id)}</section>
-    <section class="panel" id="achievements"><h2>빙고 · 미션</h2>
-      ${table(['유형','이름','달성 상태'],awards.map(item=>[
-        escapeHtml(item.type),escapeHtml(item.name),item.completed?'달성':'진행 중'
-      ]),'등록된 빙고·미션이 없습니다.')}</section>`;
+    <section class="panel" id="game-results"><h2>내 게임 성적</h2>${gameResults(id)}</section>`;
+}
+
+function memberNavigation(){
+  return `<nav class="member-shortcuts member-activity-menu" aria-label="회원 메뉴">${memberTabs.map(([tab,label])=>
+    `<button type="button" data-member-tab="${tab}" aria-current="${tab===memberTab?'page':'false'}">${label}</button>`
+  ).join('')}</nav>`;
+}
+
+function activityGameCard(game,closed){
+  return `<article class="panel member-activity-game"><div class="heading">
+    <h3>${escapeHtml(gameTitle(game))}</h3>
+    <span class="badge">${closed?'종료':!game.playerCount?'참가 접수':game.remainingPlayers?'진행 중':'정산 대기'}</span>
+    </div>
+    ${closed?`<details><summary>경기 결과 보기</summary>
+      ${table(['순위','닉네임','점수'],game.results.map(row=>[
+        row.rank==null?'—':`${row.rank}위`,escapeHtml(row.nickname),row.score==null?'—':`${format(row.score)}점`
+      ]),'기록된 결과가 없어요.')}</details>`:
+      `<p class="small">바이인 ${points(game.buyIn)} · 엔트리 ${format(game.entriesUsed)}${game.entryLimit==null?'':` / ${format(game.entryLimit)}`} · 남은 인원 ${format(game.remainingPlayers)}명</p>`}
+  </article>`;
+}
+
+function memberActivity(){
+  if(memberTab==='points') return memberPage();
+  const label=memberTabs.find(([key])=>key===memberTab)[1];
+  if(!activityReport) return `<h1>${label}</h1><p class="empty-state">운영 DB에 30번 업데이트가 적용되면 볼 수 있어요.</p>`;
+  const view=activityReport;
+  if(memberTab==='games'){
+    return `<div class="page-title heading"><div><h1>게임 현황</h1>
+      <p>한국 시간 당일 19:00부터 다음 날 06:00까지</p></div>
+      <form class="row" data-form="member-activity-date"><label>영업일<input type="date" name="period" value="${escapeHtml(view.day)}" required></label><button type="submit">조회</button></form>
+    </div>
+    <section class="member-activity-section"><h2>진행 중인 게임</h2>
+      ${view.live.map(game=>activityGameCard(game,false)).join('') || '<p class="empty-state">진행 중인 게임이 없어요.</p>'}</section>
+    <section class="member-activity-section"><h2>종료된 게임 결과</h2>
+      ${view.closed.map(game=>activityGameCard(game,true)).join('') || '<p class="empty-state">종료된 게임이 없어요.</p>'}</section>`;
+  }
+  if(memberTab==='bingo' || memberTab==='missions'){
+    const total=view.missions.filter(item=>item.completed).length;
+    return `<div class="page-title heading"><h1>${label}</h1>
+      <form class="row" data-form="member-activity-date"><label>조회 월<input type="month" name="period" value="${escapeHtml(view.month)}" required></label><button type="submit">조회</button></form>
+    </div>
+    ${view.highHand?`<section class="panel"><h2>오늘의 하이핸드</h2><p>${escapeHtml(view.highHand)}</p></section>`:''}
+    ${view.missions.length?`<div class="stats">${stat('내 달성',`${total} / ${view.missions.length}`)}${stat('받은 보상',points(view.earnedPoints))}</div>
+      <section class="panel member-mission-board" data-program="${memberTab}">
+        ${view.missions.map(item=>`<article data-completed="${item.completed}"><h3>${escapeHtml(item.title)}</h3>
+          <p>${item.completed?'달성':'진행 중'}</p></article>`).join('')}
+      </section>`:'<p class="empty-state">이 달에 등록된 미션이 없어요.</p>'}`;
+  }
+  if(memberTab==='stars'){
+    return `<h1>별 미션</h1><div class="stats">
+      ${stat('내 누적 별',format(view.mine.total)+'개')}${stat('보상에 쓸 수 있는 별',format(view.mine.available)+'개')}
+    </div>
+    <section class="panel"><h2>누적 별 랭킹</h2>
+      ${table(['순위','닉네임','누적 별'],view.ranking.map(row=>[
+        `${row.rank}위`,escapeHtml(row.nickname),format(row.total)+'개'
+      ]),'아직 지급된 별이 없어요.',true)}</section>`;
+  }
+  return `<div class="page-title"><h1>주간랭킹</h1>
+    <p>${transactionTime(view.startsAt)} ~ ${transactionTime(view.endsAt)} (KST)</p></div>
+    <section class="panel"><h2>주간 TOP 10</h2>
+      ${table(['순위','닉네임','점수'],view.ranking.map(row=>[
+        `${row.rank}위`,escapeHtml(row.nicknames.join(' · ')),format(row.score)+'점'
+      ]),'집계된 경기 결과가 없어요.',true)}</section>`;
+}
+
+async function loadMemberActivity(tab,day=null){
+  const sessionId=supabaseBackend.sessionId();
+  let report=null;
+  if(tab!=='points'){
+    try{
+      report=await supabaseBackend.rpc('oceans_member_activity',{p_view:tab,p_day:day});
+    }catch(error){
+      if(error.code!=='PGRST202') throw error;
+    }
+  }
+  if(!sessionId || sessionId!==supabaseBackend.sessionId()) throw new Error('다시 로그인해 주세요.');
+  memberTab=tab;
+  activityReport=report;
+  message='';
+  render();
 }
 
 function passwordResetForm(){
@@ -45,7 +123,7 @@ function render(){
     ${memberId?`<div class="account"><div data-branch-picker></div><span>${escapeHtml(memberName(memberId))}</span>
       <button data-action="refresh">새로고침</button><button data-action="logout">로그아웃</button></div>`:''}</div>`;
   app.innerHTML=`<p class="status" role="status">${escapeHtml(message)}</p>`+
-    (passwordReset?passwordResetForm():memberId?memberPage():loginPage({
+    (passwordReset?passwordResetForm():memberId?memberNavigation()+memberActivity():loginPage({
       subtitle:'내 포인트와 게임 기록',title:'회원 로그인',nameLabel:'닉네임',
       passwordLabel:'숫자 비밀번호',numeric:true
     }));
@@ -80,6 +158,8 @@ function resetMember(){
   memberId=null;
   passwordReset=false;
   ledgerKind='';
+  memberTab='points';
+  activityReport=null;
   message='';
   render();
 }
@@ -87,6 +167,10 @@ function resetMember(){
 app.addEventListener('submit',event=>{
   event.preventDefault();
   const values=new FormData(event.target);
+  if(event.target.dataset.form==='member-activity-date'){
+    const period=values.get('period');
+    return runRemote(()=>loadMemberActivity(memberTab,memberTab==='games'?period:period+'-01'));
+  }
   if(event.target.dataset.form==='member-password'){
     return runRemote(async()=>{
       const password=values.get('password');
@@ -110,7 +194,17 @@ app.addEventListener('submit',event=>{
 });
 
 app.addEventListener('click',event=>{
-  if(remotePending || !event.target.closest('[data-action="logout"]')) return;
+  if(remotePending) return;
+  const menu=event.target.closest('[data-member-tab]');
+  if(memberId && menu){
+    const tab=menu.dataset.memberTab;
+    if(tab===memberTab) return;
+    return runRemote(async()=>{
+      await loadMemberActivity(tab);
+      app.querySelector(`[data-member-tab="${tab}"]`)?.focus({preventScroll:true});
+    });
+  }
+  if(!event.target.closest('[data-action="logout"]')) return;
   supabaseBackend.logout();
   resetMember();
 });
@@ -118,6 +212,10 @@ app.addEventListener('click',event=>{
 header.addEventListener('click',event=>{
   if(remotePending) return;
   if(memberId && event.target.closest('[data-action="refresh"]')){
+    if(memberTab!=='points'){
+      const day=memberTab==='games'?activityReport?.day:activityReport?.month?activityReport.month+'-01':null;
+      return runRemote(()=>loadMemberActivity(memberTab,day));
+    }
     return runRemote(async()=>showMember(await supabaseBackend.rpc('oceans_snapshot')));
   }
   if(!event.target.closest('[data-action="logout"]')) return;

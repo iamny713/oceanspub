@@ -521,3 +521,17 @@ dialog.member-password-panel::backdrop { background: #102b38a8; }
   .admin-branches { display: grid; margin-block: -10px; }
   .admin-branches select { flex: 1; }
 }
+
+.member-activity-menu { margin-bottom: 22px; grid-template-columns: repeat(6,minmax(0,1fr)); }
+.member-activity-menu button[aria-current="page"] { color: var(--accent-deep); background: var(--accent-wash); border-color: #b7dbd0; }
+.member-activity-section { margin-bottom: 24px; }
+.member-activity-game { margin-bottom: 10px; }
+.member-activity-game summary { padding-block: 8px; cursor: pointer; }
+.member-mission-board { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+.member-mission-board article { padding: 12px; border: 1px solid var(--line); border-radius: 12px; overflow-wrap: anywhere; }
+.member-mission-board article[data-completed="true"] { background: var(--accent-wash); color: var(--accent-deep); border-color: #b7dbd0; }
+.member-mission-board article p { margin-top: 5px; font-size: .86rem; }
+@media (max-width: 620px) {
+  .member-activity-menu { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .member-mission-board[data-program="missions"] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
