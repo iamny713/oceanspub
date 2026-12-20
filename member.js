@@ -11,7 +11,7 @@ function memberPage(){
   const awards=data.achievements.filter(item=>item.member===id);
   return `
     <section class="panel hero"><h1>${escapeHtml(memberName(id))}님의 포인트</h1>
-      <p class="balance-label">사용 가능 잔액</p><div class="balance">${points(balance(id))}</div>
+      <p class="balance-label">전 지점 공통 잔액</p><div class="balance">${points(balance(id))}</div>
     </section>
     <nav class="member-shortcuts" aria-label="내 기록">
       <a href="#point-history">포인트 이력</a><a href="#game-results">게임 성적</a><a href="#achievements">빙고 · 미션</a>
@@ -42,13 +42,14 @@ function passwordResetForm(){
 function render(){
   document.body.classList.toggle('member-shell',Boolean(memberId));
   header.innerHTML=`<div class="topbar">${brand()}
-    ${memberId?`<div class="account"><span>${escapeHtml(memberName(memberId))}</span>
+    ${memberId?`<div class="account"><div data-branch-picker></div><span>${escapeHtml(memberName(memberId))}</span>
       <button data-action="refresh">새로고침</button><button data-action="logout">로그아웃</button></div>`:''}</div>`;
   app.innerHTML=`<p class="status" role="status">${escapeHtml(message)}</p>`+
     (passwordReset?passwordResetForm():memberId?memberPage():loginPage({
       subtitle:'내 포인트와 게임 기록',title:'회원 로그인',nameLabel:'닉네임',
       passwordLabel:'숫자 비밀번호',numeric:true
     }));
+  if(memberId) renderBranchPicker(header.querySelector('[data-branch-picker]'),data.branches);
   const dialog=app.querySelector('.member-password-panel');
   if(dialog){
     dialog.addEventListener('cancel',event=>event.preventDefault());

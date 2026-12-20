@@ -5,13 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>오션스펍 · 주간랭킹</title>
-<link rel="stylesheet" href="styles.css?v=33">
+<link rel="stylesheet" href="styles.css?v=34">
 <link rel="stylesheet" href="weekly-ranking.css?v=3">
-<script defer src="supabase-browser.js?v=4"></script>
-<script defer src="weekly-ranking.js?v=2"></script>
+<script defer src="supabase-browser.js?v=5"></script>
+<script defer src="branch-controls.js?v=1"></script>
+<script defer src="weekly-ranking.js?v=3"></script>
 </head>
 <body data-view="admin">
 <header class="controls">
+  <div data-branch-picker></div>
   <a href="admin.html">관리자 화면</a>
   <div class="week-controls" aria-label="조회할 주">
     <button type="button" id="previous-week" disabled>이전 주</button>
@@ -22,7 +24,7 @@
 </header>
 <main class="ranking-board">
   <div class="board-header">
-    <span class="brand"><span class="brand-mark" aria-hidden="true"></span>OCEANS<span class="brand-end">PUB</span></span>
+    <span class="brand"><span class="brand-mark" aria-hidden="true"></span>OCEANS<span class="brand-end">PUB</span></span> <span class="branch-name" data-branch-name></span>
     <h1>주간랭킹 <span>OCEANSTAR</span></h1>
     <p id="ranking-period"></p>
   </div>

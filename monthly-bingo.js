@@ -23,7 +23,7 @@ const rewards='• 빙고 3줄 완성 · 매장 이용권 1장\n• 빙고 전�
 const monthPattern=/^\d{4}-(0[1-9]|1[0-2])$/;
 const currentMonth=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit'}).format(new Date());
 const requestedMonth=params.get('month') ?? '';
-const updates=typeof BroadcastChannel==='function'?new BroadcastChannel('oceans-monthly-bingo'):null;
+const updates=typeof BroadcastChannel==='function'?new BroadcastChannel('oceans-monthly-bingo:'+supabaseBackend.branch):null;
 let month=monthPattern.test(requestedMonth)?requestedMonth:currentMonth;
 let busy=false;
 let created=false;
@@ -193,11 +193,11 @@ async function loadBoard(next=month){
     const version=next+':'+report.publishedAt;
     month=next;
     monthInput.value=month;
-    displayLink.href='monthly-bingo.html?display=1&month='+month;
+    displayLink.href=branchUrl('monthly-bingo.html?display=1&month='+month);
     const [year,number]=month.split('-');
     document.querySelector('#bingo-period').textContent=`${year}년 ${Number(number)}월`;
     if(display){
-      document.querySelector('#bingo-back').href='monthly-bingo.html?month='+month;
+      document.querySelector('#bingo-back').href=branchUrl('monthly-bingo.html?month='+month);
       if(version!==displayedVersion) renderBoard(report.content);
       displayedVersion=version;
       setStatus(report.content?'':'아직 생성된 월간 빙고가 없습니다.');
@@ -303,7 +303,7 @@ displayLink.hidden=true;
 fullscreen.hidden=!display;
 if(display){
   document.body.classList.add('bingo-display');
-  document.querySelector('#bingo-back').href='monthly-bingo.html?month='+month;
+  document.querySelector('#bingo-back').href=branchUrl('monthly-bingo.html?month='+month);
   document.querySelector('#bingo-back').textContent='빙고 관리';
   fullscreen.addEventListener('click',async()=>{
     try{
@@ -322,3 +322,12 @@ document.addEventListener('focusout',event=>{
 });
 supabaseBackend.onSessionEnded(endSession);
 void loadBoard();
+
+if(!display) document.querySelector('#bingo-back').href=branchUrl('admin.html');
+void loadDisplayBranches(async next=>{
+  if(next===supabaseBackend.branch || busy) return;
+  if(Object.keys(pending).length) await saveProgress();
+  if(Object.keys(pending).length || busy) return;
+  if(dirtyTitles && !window.confirm('입력한 미션을 두고 다른 지점으로 이동할까요?')) return;
+  switchBranch(next);
+});

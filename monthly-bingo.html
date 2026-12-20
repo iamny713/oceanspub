@@ -5,13 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>오션스펍 · 월간 빙고</title>
-<link rel="stylesheet" href="styles.css?v=33">
+<link rel="stylesheet" href="styles.css?v=34">
 <link rel="stylesheet" href="monthly-bingo.css?v=3">
-<script defer src="supabase-browser.js?v=4"></script>
-<script defer src="monthly-bingo.js?v=3"></script>
+<script defer src="supabase-browser.js?v=5"></script>
+<script defer src="branch-controls.js?v=1"></script>
+<script defer src="monthly-bingo.js?v=4"></script>
 </head>
 <body data-view="admin">
 <header class="bingo-toolbar">
+  <div data-branch-picker></div>
   <a id="bingo-back" href="admin.html">관리자 화면</a>
   <label id="month-label">조회 월<input type="month" id="bingo-month" required></label>
   <div class="row"><a id="bingo-display" href="monthly-bingo.html?display=1" target="_blank" rel="noopener">게시 화면 ↗</a>
@@ -19,7 +21,7 @@
 </header>
 <main class="bingo-main">
   <header class="bingo-heading">
-    <span class="brand"><span class="brand-mark" aria-hidden="true"></span>OCEANS<span class="brand-end">PUB</span></span>
+    <span class="brand"><span class="brand-mark" aria-hidden="true"></span>OCEANS<span class="brand-end">PUB</span></span> <span class="branch-name" data-branch-name></span>
     <h1 id="bingo-title">월간 빙고</h1>
     <p id="bingo-period"></p>
   </header>

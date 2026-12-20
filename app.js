@@ -579,7 +579,8 @@ async function fetchAnnouncement(){
   }
   if(supabaseBackend.sessionId()!==activeSession) return;
   if(announcementDraft!==before) throw new Error('작성 중인 문구를 유지했습니다. 최신 현황이 필요하면 다시 만들기를 눌러 주세요.');
-  announcementGenerated=buildGameAnnouncement(snapshot.games,closed,snapshot.members);
+  announcementGenerated=buildGameAnnouncement(snapshot.games,closed,snapshot.members,
+    snapshot.branches?.find(item=>item.slug===supabaseBackend.branch)?.name);
   announcementDraft=announcementGenerated;
   message='';
   render();
@@ -911,7 +912,9 @@ function showPrizeFields(form,useSaved=false){
 function render(){
   document.body.classList.toggle('admin-shell',Boolean(session));
   header.innerHTML=`<div class="topbar">${brand()}
-    ${session?`<nav aria-label="주 메뉴">
+    ${session?`${data.branches?`<div class="admin-branches">
+      <div data-branch-picker></div><button type="button" data-action="add-branch">지점 추가</button>
+    </div>`:''}<nav aria-label="주 메뉴">
       <div class="nav-group" role="group" aria-labelledby="shop-nav-heading">
         <h2 id="shop-nav-heading">매장 관리</h2>
         ${[
@@ -920,14 +923,15 @@ function render(){
       </div>
       <div class="nav-group" role="group" aria-labelledby="ranking-nav-heading">
         <h2 id="ranking-nav-heading">미션과 랭킹 관리</h2>
-        <a class="nav-link" href="weekly-ranking.html" target="_blank" rel="noopener">주간랭킹 <span aria-hidden="true">↗</span></a>
-        <a class="nav-link" href="monthly-bingo.html">월간 빙고</a>
+        <a class="nav-link" href="${escapeHtml(branchUrl('weekly-ranking.html'))}" target="_blank" rel="noopener">주간랭킹 <span aria-hidden="true">↗</span></a>
+        <a class="nav-link" href="${escapeHtml(branchUrl('monthly-bingo.html'))}">월간 빙고</a>
       </div>
     </nav>
       <div class="account"><span>관리자</span><button data-action="refresh">새로고침</button><button data-action="logout">로그아웃</button></div>`:''}</div>`;
   app.innerHTML=`<p class="status" role="status">${escapeHtml(message)}</p>`+
     (!session?loginPage({subtitle:'회원 · 포인트 · 게임 운영',title:'관리자 로그인',nameLabel:'관리자 이메일',passwordLabel:'비밀번호'}):
       ({games:gamePage,templates:templatePage,points:pointPage,'point-stats':pointStatisticsPage,members:memberAdmin,accounts:accountPage})[tab]());
+  if(session) renderBranchPicker(header.querySelector('[data-branch-picker]'),data.branches);
   const selectedDay=app.querySelector('[data-action="game-chart-day"][aria-pressed="true"]');
   if(selectedDay){
     const chart=selectedDay.closest('.point-chart-scroll');
@@ -949,6 +953,14 @@ document.addEventListener('click',event=>{
   if(remotePending) return;
   if(action==='logout'){supabaseBackend.logout();resetAdmin();return;}
   if(session?.role!=='admin') return;
+  if(action==='add-branch'){
+    const name=window.prompt('추가할 지점 이름을 입력해 주세요.','')?.trim();
+    if(!name) return;
+    return runRemote(async()=>{
+      const branch=await supabaseBackend.rpc('oceans_add_branch',{p_name:name});
+      switchBranch(branch);
+    },'지점을 추가하는 중…');
+  }
   if(action==='tab'){
     const nextTab=button.dataset.tab;
     const showTab=()=>{

@@ -510,3 +510,14 @@ dialog.member-password-panel::backdrop { background: #102b38a8; }
 [data-series="visitorCount"] { --series: #485cb3; }
 
 .settlement-dialog { width: min(620px, calc(100% - 24px)); }
+
+.branch-picker { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.branch-picker select { min-width: 96px; }
+.branch-name { padding-inline: 6px; color: var(--accent-deep); font-weight: 750; }
+[data-branch-picker]:empty { display: none; }
+.admin-branches { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.admin-branches button { min-height: 36px; font-size: .82rem; }
+@media (min-width: 1040px) {
+  .admin-branches { display: grid; margin-block: -10px; }
+  .admin-branches select { flex: 1; }
+}

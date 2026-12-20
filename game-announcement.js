@@ -12,7 +12,7 @@ function announcementGameType(name){
   return ['데일리','랭크','딥랭크'].includes(key)?key:name.trim();
 }
 
-function buildGameAnnouncement(games,closedGames,members){
+function buildGameAnnouncement(games,closedGames,members,branchName){
   const groups=new Map([
     ['데일리',[]],['랭크',[]],['딥랭크',[]],['미니 MTT',[]]
   ]);
@@ -51,7 +51,7 @@ function buildGameAnnouncement(games,closedGames,members){
   const winnerLine=leaders.length?`🎖️ ${leaders.join(', ')} 님 ${highest}승🎖️`:'▪️아직 기록된 승자가 없습니다.';
 
   return [
-    '☀️ 𝗢𝗖𝗘𝗔𝗡𝗦 𝗣𝗨𝗕 𝗠𝗜𝗦𝗔 ☀️',
+    branchName && branchName!=='미사점'?`☀️ 𝗢𝗖𝗘𝗔𝗡𝗦 𝗣𝗨𝗕 ${branchName} ☀️`:'☀️ 𝗢𝗖𝗘𝗔𝗡𝗦 𝗣𝗨𝗕 𝗠𝗜𝗦𝗔 ☀️',
     '•················· ⭑·················•',
     ...sections,
     `🏆 오늘의 다승왕 🏆\n${winnerLine}`,

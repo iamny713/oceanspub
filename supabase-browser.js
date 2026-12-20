@@ -9,6 +9,9 @@ const supabaseBackend = (() => {
   let persisted = Boolean(session);
   let refreshing;
   let onEnded;
+  const branch=new URLSearchParams(location.search).get('branch') || 'misa';
+  let branchCheck;
+  let branchCheckSession;
 
   function readStored(){
     try{
@@ -51,6 +54,7 @@ const supabaseBackend = (() => {
   async function request(path,body,authorization){
     const headers={apikey:key,'Content-Type':'application/json'};
     if(authorization) headers.Authorization='Bearer '+authorization;
+    if(path.startsWith('/rest/v1/rpc/')) headers['X-Client-Info']='oceans-branch:'+branch;
     const response=await fetch(url+path,{method:'POST',headers,body:JSON.stringify(body)});
     const result=await response.json().catch(()=>null);
     if(!response.ok){
@@ -116,7 +120,23 @@ const supabaseBackend = (() => {
     }
   }
 
-  function rpc(name,body={}){
+  async function rpc(name,body={}){
+    if(branch!=='misa' && !['oceans_branch_list','oceans_account_role','oceans_member_password_status'].includes(name)){
+      const id=currentSession().id;
+      if(!branchCheck || id!==branchCheckSession){
+        branchCheckSession=id;
+        branchCheck=authorizedRequest('/rest/v1/rpc/oceans_branch_list',{}).then(branches=>{
+          if(!branches.some(item=>item.slug===branch)) throw new Error('등록된 지점을 선택해 주세요.');
+          return branches;
+        }).catch(error=>{
+          branchCheck=null;
+          if(error.code==='PGRST202') throw new Error('지점 전환을 사용하려면 Supabase에 25번 SQL을 적용해 주세요.');
+          throw error;
+        });
+      }
+      await branchCheck;
+      if(currentSession().id!==id) throw new Error('다시 로그인해 주세요.');
+    }
     return authorizedRequest('/rest/v1/rpc/'+name,body);
   }
 
@@ -169,7 +189,7 @@ const supabaseBackend = (() => {
   }
 
   return {
-    login,logout,rpc,restore,
+    login,logout,rpc,restore,branch,
     hasSession:()=>Boolean(session),
     sessionId:()=>session?.id,
     onSessionEnded(callback){onEnded=callback;},
