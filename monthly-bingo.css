@@ -69,3 +69,9 @@
 .bingo-editor-sidebar { min-width: 0; }
 .bingo-editor-sidebar .bingo-reward-lists { grid-template-columns: minmax(0,1fr); }
 .bingo-reward-row { flex-wrap: wrap; }
+
+.bingo-tv-rewards { margin: 0; }
+.bingo-tv-rewards div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding-block: 5px; border-bottom: 1px solid var(--line); }
+.bingo-tv-rewards dt { font-weight: 700; }
+.bingo-tv-rewards dd { margin: 0; font-size: clamp(1.14rem, 2vw, 1.8rem); font-weight: 850; color: var(--accent-deep); white-space: nowrap; }
+.bingo-tv-rewards + p { margin-top: 6px; }

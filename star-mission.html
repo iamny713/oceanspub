@@ -6,11 +6,11 @@
 <meta name="robots" content="noindex, nofollow">
 <title>오션스펍 · 별 미션</title>
 <link rel="stylesheet" href="styles.css?v=34">
-<link rel="stylesheet" href="star-mission.css?v=1">
+<link rel="stylesheet" href="star-mission.css?v=2">
 <link rel="stylesheet" href="admin-ui.css?v=1">
 <script defer src="supabase-browser.js?v=5"></script>
 <script defer src="branch-controls.js?v=1"></script>
-<script defer src="star-mission.js?v=1"></script>
+<script defer src="star-mission.js?v=2"></script>
 </head>
 <body data-view="admin">
 <header class="star-toolbar">
@@ -24,7 +24,7 @@
     <span class="brand"><span class="brand-mark" aria-hidden="true"></span>OCEANS<span class="brand-end">PUB</span></span>
     <span class="branch-name" data-branch-name></span>
     <h1>별 미션</h1>
-    <p>별 20개를 모으면 20P를 받을 수 있어요.</p>
+    <p class="star-reward-line"><strong>별 20개 → 20P</strong><span>별을 다시 모으면 또 받을 수 있어요.</span></p>
   </div>
   <p id="star-status" class="status" role="status"></p>
   <div class="star-layout" id="star-content" hidden>
@@ -40,9 +40,9 @@
         </form>
       </section>
       <section class="panel" id="star-rules">
-        <h2>별 획득 기준</h2>
+        <h2>별 받는 방법</h2>
         <dl id="star-methods"></dl>
-        <p class="small">별 20개마다 20P 보상을 받을 수 있어요. 랭킹에는 누적 별 개수가 표시됩니다.</p>
+        <p class="small">보상을 받아도 누적 별 순위는 유지돼요.</p>
       </section>
     </aside>
     <div>

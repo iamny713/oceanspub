@@ -186,7 +186,7 @@ async function redeem(row){
 }
 
 for(const [title,amounts] of awardRules){
-  const detail=title==='데일리 다승왕'?'별 1개':amounts.map((amount,index)=>`${index+1}위 ${amount}개`).join(' · ');
+  const detail=title==='데일리 다승왕'?'별 1개':amounts.map((amount,index)=>`${index+1}위 +${amount}`).join(' · ');
   document.querySelector('#star-methods').append(node('dt',title),node('dd',detail));
 }
 document.querySelector('#star-back').href=branchUrl(display?'star-mission.html':'admin.html');

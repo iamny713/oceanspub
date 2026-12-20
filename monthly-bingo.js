@@ -30,8 +30,11 @@ const bingoRewardTypes=[
 ];
 const nicknameKey=name=>name.normalize('NFC').toLowerCase();
 let highlightedName='';
-const guide=missionsMode?'한 달 동안 달성한 항목에 닉네임을 기록해요. 같은 미션은 한 달에 한 번 보상받을 수 있어요.':'• 데일리 / 랭크 / 딥랭크 적용\n• 무료 토너먼트와 헤즈업 미적용\n• 메이드 시 핸드 오픈\n• 모든 빙고 투핸드 적용\n• 빙고 성공 시 직원에게 알려주세요.';
-const rewards=missionsMode?'• 미션 1개당 · 2P 지급\n• 5개 달성 · 추가 20P 지급\n• 6개 달성 · 추가 40P 지급':'• 빙고 3줄 완성 · 2P 지급\n• 빙고 전체 완성 · 6P 지급';
+const guide=missionsMode?'미션을 달성하면 직원에게 닉네임을 알려주세요.\n같은 미션의 보상은 한 달에 한 번 받을 수 있어요.':
+  '대상 게임 · 데일리 / 랭크 / 딥랭크\n제외 · 무료 토너먼트 / 헤즈업\n홀카드 2장 사용 · 달성한 핸드 공개\n빙고를 완성하면 직원에게 알려주세요.';
+const rewardRows=missionsMode?[['미션 1개마다','2P'],['5개 달성','+20P'],['6개 달성','+40P']]:
+  [['빙고 3줄 완성','2P'],['빙고 전체 완성','6P']];
+const rewards=rewardRows.map(([condition,points])=>condition+' · '+points).join('\n');
 const monthPattern=/^\d{4}-(0[1-9]|1[0-2])$/;
 const currentMonth=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit'}).format(new Date());
 const requestedMonth=params.get('month') ?? '';
@@ -60,6 +63,19 @@ function note(heading,text,panel=false){
   const item=makeElement('section','',panel?'panel bingo-note':'bingo-note');
   item.append(makeElement('h2',heading),makeElement('p',text));
   return item;
+}
+
+function displayRewards(){
+  const panel=makeElement('section','','panel bingo-note');
+  const list=makeElement('dl','','bingo-tv-rewards');
+  for(const [condition,points] of rewardRows){
+    const row=makeElement('div');
+    row.append(makeElement('dt',condition),makeElement('dd',points));
+    list.append(row);
+  }
+  panel.append(makeElement('h2','달성 보상'),list);
+  if(missionsMode) panel.append(makeElement('p','5개·6개 보상은 항목별 2P에 추가돼요.','small'));
+  return panel;
 }
 
 function renderEditor(content){
@@ -103,7 +119,7 @@ function renderBoard(content){
   if(!content) return;
   document.querySelector('#bingo-notices').replaceChildren(
     ...(content.highHand?[note('오늘의 하이핸드',content.highHand,true)]:[]),
-    note('안내사항',guide,true),note('보상 안내',rewards,true)
+    displayRewards(),note(missionsMode?'달성하면':'참여 방법',guide,true)
   );
   document.querySelector('#bingo-missions').replaceChildren(...content.missions.map((mission,index)=>{
     const cell=makeElement('article','','bingo-display-cell');

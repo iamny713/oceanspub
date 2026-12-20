@@ -21,3 +21,6 @@
   .star-layout, .star-display .star-layout { grid-template-columns: minmax(0,1fr); }
   .star-display #star-ranking ol { grid-template-columns: minmax(0,1fr); }
 }
+
+.star-reward-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; }
+.star-reward-line strong { font-size: clamp(1.15rem, 2.2vw, 2rem); color: var(--accent-deep); }
