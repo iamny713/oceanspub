@@ -13,13 +13,13 @@ const saveButton=document.querySelector('#bingo-save');
 const rewardPanel=document.querySelector('#bingo-reward-panel');
 const rewardLists=document.querySelector('#bingo-reward-lists');
 const rewardTypes=[
-  ['three_lines','빙고 3줄 완성',1],
-  ['full_board','빙고 전체 완성',3]
+  ['three_lines','빙고 3줄 완성',2],
+  ['full_board','빙고 전체 완성',6]
 ];
 const nicknameKey=name=>name.normalize('NFC').toLowerCase();
 let highlightedName='';
 const guide='• 데일리 / 랭크 / 딥랭크 적용\n• 무료 토너먼트와 헤즈업 미적용\n• 메이드 시 핸드 오픈\n• 모든 빙고 투핸드 적용\n• 빙고 성공 시 직원에게 알려주세요.';
-const rewards='• 빙고 3줄 완성 · 매장 이용권 1장\n• 빙고 전체 완성 · 매장 이용권 3장';
+const rewards='• 빙고 3줄 완성 · 2P 지급\n• 빙고 전체 완성 · 6P 지급';
 const monthPattern=/^\d{4}-(0[1-9]|1[0-2])$/;
 const currentMonth=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit'}).format(new Date());
 const requestedMonth=params.get('month') ?? '';
@@ -130,17 +130,21 @@ async function loadRewards(){
     if(sessionId!==supabaseBackend.sessionId()) return endSession();
     rewardLists.replaceChildren(...rewardTypes.map(([key,label,count])=>{
       const group=makeElement('section','','bingo-reward-group');
-      group.append(makeElement('h3',`${label} · 이용권 ${count}장`));
+      group.append(makeElement('h3',`${label} · ${count}P`));
       const eligible=rows.filter(item=>item.reward===key);
       if(!eligible.length) group.append(makeElement('p','아직 달성자가 없어요.','small'));
       for(const row of eligible){
         const line=makeElement('div','','bingo-reward-row');
         line.append(makeElement('strong',row.nickname));
-        if(row.issuedAt) line.append(makeElement('span','지급 완료','bingo-issued'));
+        if(row.issuedAt){
+          line.append(makeElement('span',row.pointAmount?`${row.pointAmount}P 지급 완료`:'이전 지급 기록','bingo-issued'));
+        }else if(row.canPay===false){
+          line.append(makeElement('span','회원 닉네임 확인','small'));
+        }
         else{
-          const button=makeElement('button','지급 기록');
+          const button=makeElement('button',`${count}P 지급`);
           button.type='button';
-          button.setAttribute('aria-label',`${row.nickname} ${label} 보상 지급 기록`);
+          button.setAttribute('aria-label',`${row.nickname} ${label} ${count}P 지급`);
           button.addEventListener('click',()=>void recordReward(row,key,count));
           line.append(button);
         }
@@ -149,21 +153,21 @@ async function loadRewards(){
       return group;
     }));
   }catch(error){
-    rewardLists.textContent=error.code==='PGRST202'?'보상 목록을 사용하려면 Supabase에 24번 SQL을 적용해 주세요.':error.message;
+    rewardLists.textContent=error.code==='PGRST202'?'보상 목록을 사용하려면 Supabase에 26번 SQL을 적용해 주세요.':error.message;
   }
 }
 
 async function recordReward(row,key,count){
   if(busy || Object.keys(pending).length) return;
-  if(!window.confirm(`${row.nickname} 님의 이용권 ${count}장 지급을 기록할까요?`)) return;
+  if(!window.confirm(`${row.nickname} 님에게 ${count}P를 지급할까요?`)) return;
   busy=true;
   monthInput.disabled=true;
   rewardPanel.inert=true;
   try{
-    await supabaseBackend.rpc('oceans_issue_bingo_reward',{p_month:month+'-01',p_key:row.key,p_reward:key});
+    const paid=await supabaseBackend.rpc('oceans_pay_bingo_reward',{p_month:month+'-01',p_key:row.key,p_reward:key});
     await loadRewards();
-    if(supabaseBackend.hasSession()) setStatus('보상 지급을 기록했어요.');
-  }catch(error){setStatus(error.message,true);}
+    if(supabaseBackend.hasSession()) setStatus(`${row.nickname} 님에게 ${paid}P를 지급했어요.`);
+  }catch(error){setStatus(error.code==='PGRST202'?'포인트 보상을 지급하려면 Supabase에 26번 SQL을 적용해 주세요.':error.message,true);}
   finally{
     rewardPanel.inert=false;
     monthInput.disabled=false;
@@ -301,6 +305,9 @@ editor.addEventListener('submit',async event=>{
 
 displayLink.hidden=true;
 fullscreen.hidden=!display;
+if(!display) document.querySelector('#bingo-fixed-notices').replaceChildren(
+  note('안내사항',guide),note('보상 안내',rewards)
+);
 if(display){
   document.body.classList.add('bingo-display');
   document.querySelector('#bingo-back').href=branchUrl('monthly-bingo.html?month='+month);

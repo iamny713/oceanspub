@@ -66,3 +66,6 @@
 .bingo-reward-group { padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
 .bingo-reward-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
 .bingo-issued { color: var(--accent-deep); font-weight: 750; }
+.bingo-editor-sidebar { min-width: 0; }
+.bingo-editor-sidebar .bingo-reward-lists { grid-template-columns: minmax(0,1fr); }
+.bingo-reward-row { flex-wrap: wrap; }

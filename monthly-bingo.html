@@ -6,10 +6,10 @@
 <meta name="robots" content="noindex, nofollow">
 <title>오션스펍 · 월간 빙고</title>
 <link rel="stylesheet" href="styles.css?v=34">
-<link rel="stylesheet" href="monthly-bingo.css?v=3">
+<link rel="stylesheet" href="monthly-bingo.css?v=4">
 <script defer src="supabase-browser.js?v=5"></script>
 <script defer src="branch-controls.js?v=1"></script>
-<script defer src="monthly-bingo.js?v=4"></script>
+<script defer src="monthly-bingo.js?v=5"></script>
 </head>
 <body data-view="admin">
 <header class="bingo-toolbar">
@@ -28,10 +28,17 @@
   <p id="bingo-status" class="status" role="status"></p>
   <form id="bingo-editor" hidden>
     <div class="bingo-layout">
-      <section class="panel stack"><h2>월간 빙고 안내</h2>
+      <aside class="bingo-editor-sidebar">
+        <section id="bingo-reward-panel" class="panel" hidden>
+          <h2>포인트 보상</h2>
+          <p class="small">지급하면 회원의 전 지점 공통 잔액에 반영돼요.</p>
+          <div id="bingo-reward-lists" class="bingo-reward-lists"></div>
+        </section>
+        <section class="panel stack"><h2>월간 빙고 안내</h2>
         <label id="bingo-high-hand" hidden>오늘의 하이핸드<textarea name="highHand" maxlength="1600" rows="3"></textarea></label>
         <div id="bingo-fixed-notices"></div>
-      </section>
+        </section>
+      </aside>
       <section class="panel"><h2>빙고 미션 9칸</h2>
         <p class="small" id="bingo-editor-hint"></p>
         <div class="bingo-grid" id="bingo-fields"></div>
@@ -39,11 +46,6 @@
     </div>
     <div class="row bingo-save"><button id="bingo-save" type="submit" class="primary">월간 빙고 생성하기</button></div>
   </form>
-  <section id="bingo-reward-panel" class="panel" hidden>
-    <h2>보상 지급</h2>
-    <p class="small">이용권을 전달할 때 지급을 기록하세요. 월별로 보상마다 한 번씩 기록할 수 있어요.</p>
-    <div id="bingo-reward-lists" class="bingo-reward-lists"></div>
-  </section>
   <div class="bingo-layout" id="bingo-board" hidden>
     <aside id="bingo-notices"></aside>
     <section class="bingo-grid" id="bingo-missions" aria-label="빙고 미션과 달성자"></section>
