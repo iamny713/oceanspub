@@ -49,7 +49,7 @@ function memberActivity(){
   const view=activityReport;
   if(memberTab==='games'){
     return `<div class="page-title heading"><div><h1>게임 현황</h1>
-      <p>한국 시간 당일 19:00부터 다음 날 06:00까지</p></div>
+      <p>한국 시간 당일 19:00부터 다음 날 19:00까지</p></div>
       <form class="row" data-form="member-activity-date"><label>영업일<input type="date" name="period" value="${escapeHtml(view.day)}" required></label><button type="submit">조회</button></form>
     </div>
     <section class="member-activity-section"><h2>진행 중인 게임</h2>
@@ -120,8 +120,11 @@ function passwordResetForm(){
 function render(){
   document.body.classList.toggle('member-shell',Boolean(memberId));
   header.innerHTML=`<div class="topbar">${brand()}
-    ${memberId?`<div class="account"><div data-branch-picker></div><span>${escapeHtml(memberName(memberId))}</span>
-      <button data-action="refresh">새로고침</button><button data-action="logout">로그아웃</button></div>`:''}</div>`;
+    <div class="account">
+      <button type="button" data-action="install-member-app" ${hideMemberInstallButton()?'hidden':''}>앱 설치</button>
+      ${memberId?`<div data-branch-picker></div><span>${escapeHtml(memberName(memberId))}</span>
+      <button data-action="refresh">새로고침</button><button data-action="logout">로그아웃</button>`:''}
+    </div></div>`;
   app.innerHTML=`<p class="status" role="status">${escapeHtml(message)}</p>`+
     (passwordReset?passwordResetForm():memberId?memberNavigation()+memberActivity():loginPage({
       subtitle:'내 포인트와 게임 기록',title:'회원 로그인',nameLabel:'닉네임',
@@ -210,6 +213,7 @@ app.addEventListener('click',event=>{
 });
 
 header.addEventListener('click',event=>{
+  if(event.target.closest('[data-action="install-member-app"]')) return void installMemberApp();
   if(remotePending) return;
   if(memberId && event.target.closest('[data-action="refresh"]')){
     if(memberTab!=='points'){

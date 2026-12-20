@@ -1,15 +1,9 @@
 'use strict';
 
 const businessDateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'});
-const businessHourFormat=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',hourCycle:'h23'});
 
 function latestBusinessDay(date){
   return businessDateFormat.format(new Date(date.getTime()-19*60*60*1000));
-}
-
-function eventBusinessDay(date){
-  const hour=Number(businessHourFormat.format(date));
-  return hour>=19 || hour<6?latestBusinessDay(date):null;
 }
 
 function announcementGameType(name){
