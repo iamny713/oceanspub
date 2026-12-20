@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>오션스펍 · 월간 빙고</title>
+<link rel="stylesheet" href="styles.css?v=33">
+<link rel="stylesheet" href="monthly-bingo.css?v=1">
+<script defer src="supabase-browser.js?v=4"></script>
+<script defer src="monthly-bingo.js?v=1"></script>
+</head>
+<body data-view="admin">
+<header class="bingo-toolbar">
+  <a id="bingo-back" href="admin.html">관리자 화면</a>
+  <label id="month-label">조회 월<input type="month" id="bingo-month" required></label>
+  <div class="row"><a id="bingo-display" href="monthly-bingo.html?display=1" target="_blank" rel="noopener">게시 화면 ↗</a>
+  <button id="bingo-fullscreen" type="button" class="primary" hidden>전체화면</button></div>
+</header>
+<main class="bingo-main">
+  <header class="bingo-heading">
+    <span class="brand"><span class="brand-mark" aria-hidden="true"></span>OCEANS<span class="brand-end">PUB</span></span>
+    <h1 id="bingo-title">월간 빙고</h1>
+    <p id="bingo-period"></p>
+  </header>
+  <p id="bingo-status" class="status" role="status"></p>
+  <form id="bingo-editor" hidden>
+    <div class="bingo-layout">
+      <section class="panel stack"><h2>게시 안내</h2>
+        <label>오늘의 하이핸드<textarea name="highHand" maxlength="1600" rows="3" placeholder="예: AAAA 포카드 · 김님"></textarea></label>
+        <label>안내사항<textarea name="guide" maxlength="1600" rows="5"></textarea></label>
+        <label>보상 안내<textarea name="rewards" maxlength="1600" rows="5"></textarea></label>
+      </section>
+      <section class="panel"><h2>빙고 미션 9칸</h2>
+        <p class="small">달성자 닉네임은 쉼표나 줄바꿈으로 구분해 주세요.</p>
+        <div class="bingo-grid" id="bingo-fields"></div>
+      </section>
+    </div>
+    <div class="row bingo-save"><button type="submit" value="draft">임시 저장</button><button type="submit" value="publish" class="primary">게시하기</button></div>
+  </form>
+  <div class="bingo-layout" id="bingo-board" hidden>
+    <aside id="bingo-notices"></aside>
+    <section class="bingo-grid" id="bingo-missions" aria-label="빙고 미션과 달성자"></section>
+  </div>
+</main>
+</body>
+</html>

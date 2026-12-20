@@ -1,0 +1,48 @@
+.bingo-toolbar {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px clamp(16px, 3vw, 48px);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.bingo-toolbar a { color: var(--accent-deep); font-weight: 750; text-decoration: none; padding-block: 8px; }
+.bingo-toolbar a:hover { text-decoration: underline; }
+.bingo-main { max-width: 1600px; }
+.bingo-heading { margin-bottom: 20px; }
+.bingo-heading h1 { margin: 6px 0 3px; color: var(--deep); }
+.bingo-heading p { color: var(--muted); font-weight: 700; }
+.bingo-layout { display: grid; grid-template-columns: minmax(210px,.7fr) minmax(0,2.3fr); gap: 16px; align-items: start; }
+.bingo-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+#bingo-fields { margin-top: 14px; }
+.bingo-cell, .bingo-display-cell {
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.bingo-cell legend { color: var(--accent-deep); font-weight: 800; padding-inline: 6px; }
+.bingo-cell label + label { margin-top: 8px; }
+.bingo-main textarea { width: 100%; min-width: 0; resize: vertical; font: inherit; }
+.bingo-save { justify-content: flex-end; }
+.bingo-note p { white-space: pre-line; overflow-wrap: anywhere; }
+.bingo-display .bingo-heading h1 { font-size: clamp(2rem,4vw,4.4rem); }
+.bingo-display .bingo-main { max-width: 1900px; padding: clamp(14px,2.4vw,40px); }
+.bingo-display .bingo-layout { grid-template-columns: minmax(175px,.72fr) minmax(0,2.28fr); }
+.bingo-display .bingo-layout:has(aside:empty) { grid-template-columns: minmax(0,1fr); }
+.bingo-display aside:empty { display: none; }
+.bingo-display-cell { min-height: clamp(108px,17vh,240px); padding: clamp(10px,1.2vw,22px); box-shadow: 0 2px 3px #112a3505; }
+.bingo-tile-number { color: var(--accent); font-size: .82rem; font-weight: 800; }
+.bingo-display-cell h2 { margin: 3px 0 8px; color: var(--deep); font-size: clamp(1rem,1.62vw,1.8rem); overflow-wrap: anywhere; }
+.bingo-names { color: var(--muted); font-size: clamp(.88rem,1.2vw,1.38rem); line-height: 1.5; overflow-wrap: anywhere; }
+:fullscreen { background: var(--base); }
+:fullscreen .bingo-toolbar { display: none; }
+@media (max-width: 760px) {
+  .bingo-layout, .bingo-display .bingo-layout { grid-template-columns: minmax(0,1fr); }
+  #bingo-fields { grid-template-columns: minmax(0,1fr); }
+  .bingo-display-cell { padding: 8px; }
+}
