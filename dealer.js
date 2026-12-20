@@ -2,7 +2,6 @@
 
 let snapshot=null;
 let branches=[];
-let selectedGame=null;
 let pendingOpen=null;
 
 function gameLabel(game){
@@ -27,16 +26,23 @@ function renderDealer(){
     return;
   }
   renderBranchPicker(header.querySelector('[data-branch-picker]'),branches);
-  const game=snapshot.games.find(item=>item.id===selectedGame) ?? snapshot.games[0];
-  selectedGame=game?.id ?? null;
-  app.innerHTML=status+`<div class="dealer-heading"><div><h1>게임 진행</h1><p>저장된 결과는 관리자가 게임을 종료할 때 정산됩니다.</p></div>
-    <button type="button" class="primary" data-dealer="open" ${snapshot.templates.length?'':'disabled'}>게임 등록</button></div>
-    ${snapshot.templates.length?'':'<p class="dealer-note">관리자가 게임 종류를 등록하면 새 게임을 열 수 있습니다.</p>'}
-    <section class="panel dealer-games"><h2>진행 중인 게임 <span>${snapshot.games.length}</span></h2>
-    ${game?`<label>게임 선택<select data-dealer-game>${options(snapshot.games.map(item=>[item.id,gameLabel(item)]),game.id)}</select></label>
+  const game=snapshot.games[0];
+  const otherBranch=branches.find(item=>item.slug===snapshot.activeBranch && item.slug!==supabaseBackend.branch);
+  const ready=Boolean(game?.players.length && game.players.every(player=>player.rank!==null && player.prize!==null));
+  app.innerHTML=status+`<div class="dealer-heading"><div><h1>내 게임</h1><p>${escapeHtml(snapshot.dealerName ?? '딜러')}</p></div>
+    ${snapshot.dealerName && !snapshot.activeBranch && snapshot.templates.length?'<button type="button" class="primary" data-dealer="open">게임 등록</button>':''}</div>
+    <section class="panel dealer-games">
+    ${game?`<h2>${escapeHtml(gameLabel(game))}</h2>
       <div class="dealer-participants"><h2>참가자</h2><span>입력 완료 ${game.players.filter(player=>player.rank!==null).length} / ${game.players.length}명</span></div>
-      ${game.players.length?`<ul class="dealer-players">${playerRows(game)}</ul>`:'<p class="empty-state">관리자가 바이인을 등록하면 여기에 참가자가 표시됩니다.</p>'}`:
-      '<p class="empty-state">진행 중인 게임이 없습니다.</p>'}</section>
+      ${game.players.length?`<ul class="dealer-players">${playerRows(game)}</ul>`:'<p class="empty-state">관리자가 바이인을 등록하면 참가자가 표시됩니다.</p>'}
+      <div class="dealer-handoff">
+        <p>${ready?'결과를 관리자에게 전달합니다.':'모든 참가자의 순위와 프라이즈를 입력하면 완료할 수 있습니다.'}</p>
+        <button type="button" class="primary" data-dealer="complete" ${ready?'':'disabled'}>입력 완료</button>
+      </div>`:
+      otherBranch?`<p>담당 게임이 ${escapeHtml(otherBranch.name)}에서 진행 중입니다.</p>
+        <a href="${escapeHtml(branchUrl(location.href,otherBranch.slug))}">담당 게임 보기</a>`:
+      `<p class="empty-state">${!snapshot.dealerName?'관리자에게 딜러 이름 등록을 요청해 주세요.':
+        snapshot.templates.length?'담당 게임이 없습니다. 게임을 등록해 주세요.':'관리자가 게임 종류를 등록하면 새 게임을 열 수 있습니다.'}</p>`}</section>
     <dialog class="dealer-dialog" aria-labelledby="dealer-dialog-title"></dialog>`;
 }
 
@@ -86,7 +92,7 @@ async function refreshDealer(){
 }
 
 async function saveResult(form,undo=false){
-  const game=snapshot.games.find(item=>item.id===selectedGame);
+  const game=snapshot.games[0];
   const player=game.players.find(item=>item.id===form.dataset.playerId);
   const rank=undo?null:Number(form.elements.rank.value);
   const prize=undo?null:Number(form.elements.prize.value);
@@ -110,10 +116,14 @@ async function updateAfterWrite(status){
 document.addEventListener('click',event=>{
   if(remotePending) return;
   const playerButton=event.target.closest('[data-player]');
-  const game=snapshot?.games.find(item=>item.id===selectedGame);
+  const game=snapshot?.games[0];
   if(playerButton && game) return editPlayer(game,game.players.find(item=>item.id===playerButton.dataset.player));
   switch(event.target.closest('[data-dealer]')?.dataset.dealer){
     case 'open': return openGameDialog();
+    case 'complete': return showDialog('입력 완료',`<form class="stack" data-form="complete">
+      <p>저장한 결과를 관리자에게 전달합니다. 이후 정산과 수정은 관리자 화면에서 진행합니다.</p>
+      <button class="primary">관리자에게 전달</button>
+    </form>`);
     case 'close': return app.querySelector('dialog').close();
     case 'logout': supabaseBackend.logout(); return resetDealer();
     case 'refresh': return runRemote(async()=>{await refreshDealer();message='';renderDealer();});
@@ -123,15 +133,10 @@ document.addEventListener('click',event=>{
 
 app.addEventListener('change',event=>{
   const field=event.target;
-  if(field.matches('[data-dealer-game]')){
-    selectedGame=field.value;
-    message='';
-    renderDealer();
-    app.querySelector('[data-dealer-game]').focus();
-  }else if(field.name==='template' && field.form?.dataset.form==='new-game'){
+  if(field.name==='template' && field.form?.dataset.form==='new-game'){
     field.form.elements.limit.value=snapshot.templates.find(item=>item.id===field.value).entryLimit ?? '';
   }else if(field.name==='rank' && field.form?.dataset.form==='result'){
-    const game=snapshot.games.find(item=>item.id===selectedGame);
+    const game=snapshot.games[0];
     const player=game.players.find(item=>item.id===field.form.dataset.playerId);
     const rank=Number(field.value);
     field.form.elements.prize.value=(player.rank===rank?player.prize:game.rules[rank-1]?.prize) ?? 0;
@@ -145,6 +150,18 @@ app.addEventListener('submit',event=>{
   if(form.dataset.form==='login'){
     return runRemote(()=>connectDealer(()=>supabaseBackend.login(values.get('name'),values.get('password'))),'로그인하는 중…');
   }
+  if(form.dataset.form==='complete'){
+    return runRemote(async()=>{
+      const game=snapshot.games[0];
+      await supabaseBackend.rpc('oceans_game_command',{
+        p_action:'dealer_complete',p_game:game.id,p_request_id:game.settlementEditId
+      });
+      if(!snapshot) return;
+      snapshot.games=[];
+      snapshot.activeBranch=null;
+      await updateAfterWrite('결과를 관리자에게 전달했습니다.');
+    },'결과를 전달하는 중…');
+  }
   if(form.dataset.form==='result') return runRemote(()=>saveResult(form),'결과를 저장하는 중…');
   if(form.dataset.form==='new-game'){
     return runRemote(async()=>{
@@ -152,10 +169,9 @@ app.addEventListener('submit',event=>{
       const limit=values.get('limit')===''?null:Number(values.get('limit'));
       const key=JSON.stringify([template,limit]);
       if(pendingOpen?.key!==key) pendingOpen={key,id:crypto.randomUUID()};
-      const id=await supabaseBackend.rpc('oceans_open_game',{p_template:template,p_entry_limit:limit,p_request_id:pendingOpen.id});
+      await supabaseBackend.rpc('oceans_open_game',{p_template:template,p_entry_limit:limit,p_request_id:pendingOpen.id});
       pendingOpen=null;
       if(!snapshot) return;
-      selectedGame=String(id);
       await updateAfterWrite('게임을 등록했습니다.');
     },'게임을 등록하는 중…');
   }
@@ -164,7 +180,6 @@ app.addEventListener('submit',event=>{
 function resetDealer(){
   snapshot=null;
   branches=[];
-  selectedGame=null;
   pendingOpen=null;
   message='';
   renderDealer();

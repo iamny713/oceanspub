@@ -48,3 +48,7 @@
   .dealer-tools button { padding-inline: 9px; }
   .dealer-heading h1 { font-size: 1.7rem; }
 }
+
+.dealer-handoff { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 14px; margin-top: 12px; }
+.dealer-handoff p { color: var(--muted); }
+.dealer-handoff button { min-height: 44px; }

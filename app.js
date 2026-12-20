@@ -464,6 +464,7 @@ function gameCard(game){
   const canCancel=data.entryCancellation && !game.closed && !taken.has(game.players.length);
   const state=game.closed?'closed':!game.players.length?'registration':open.length?'live':'settlement';
   const stateLabel=!game.closed && game.settlementEditId?'정산 수정 중':
+    game.dealerCompletedAt && !game.closed?'딜러 입력 완료':
     {closed:'종료',registration:'참가 접수',live:'진행 중',settlement:'정산 대기'}[state];
   return `<section class="panel game-card" data-game-state="${state}">
     <div class="game-card-heading">
@@ -471,6 +472,7 @@ function gameCard(game){
       <span class="game-state"><span class="game-state-dot" aria-hidden="true"></span>${stateLabel}</span>
     </div>
     ${game.closed && game.closedAt?`<p class="game-closed-time">종료 시각 ${transactionTime(game.closedAt)} (KST)</p>`:''}
+    ${game.dealerName?`<p class="game-card-meta">담당 딜러 <strong>${escapeHtml(game.dealerName)}</strong></p>`:''}
     <p class="game-card-meta">바이인 ${points(game.buyIn)} · 참가 ${game.players.length}명
     ${!game.closed && game.players.length?` · 남은 인원 <strong>${open.length}명</strong>`:''}
     ${data.entryManagement?` · 엔트리 ${game.entriesUsed} / ${entryLimitLabel(game.entryLimit)}`:''}</p>
@@ -703,14 +705,16 @@ function accountPage(){
     <section class="panel">
       <div class="row"><h2>관리자 · 딜러 계정</h2><a href="${escapeHtml(branchUrl('dealer.html'))}" target="_blank" rel="noopener">딜러 로그인 열기 ↗</a></div>
       ${staffAccounts===null?'<p>계정 목록을 불러오지 못했습니다. 새로고침해 주세요.</p>':
-        table(['계정 유형','이메일','발급일 (한국 시간)'],staffAccounts.map(account=>[
-          staffRoleLabels[account.role],escapeHtml(account.email || '—'),transactionTime(account.createdAt)
+        table(['계정 유형','이름','이메일','발급일 (한국 시간)','관리'],staffAccounts.map(account=>[
+          staffRoleLabels[account.role],escapeHtml(account.name || '미등록'),escapeHtml(account.email || '—'),transactionTime(account.createdAt),
+          account.id?`<button type="button" data-action="staff-name" data-id="${escapeHtml(account.id)}">${account.name?'이름 수정':'이름 등록'}</button>`:'—'
         ]),'발급된 관리자 · 딜러 계정이 없습니다.',true)}
     </section>
     <section class="panel"><h2>새 계정 발급</h2>
     <form class="stack" data-form="issue-account">
       <label>계정 유형<select name="role"><option value="member">회원</option><option value="admin">관리자</option><option value="dealer">딜러</option></select></label>
       <label><span data-account-name>닉네임</span><input name="name" maxlength="40" autocomplete="off" required></label>
+      <label data-staff-name hidden>이름<input name="displayName" maxlength="40" autocomplete="off" disabled></label>
       <p data-member-password-hint>초기 비밀번호는 <strong>000000</strong>입니다. 회원이 첫 로그인에서 새 비밀번호를 설정합니다.</p>
       <label data-account-password hidden>비밀번호 (12자 이상)
         <input name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password" disabled></label>
@@ -726,6 +730,11 @@ function setAccountFields(form){
   form.querySelector('[data-member-password-hint]').hidden=!isMember;
   const name=form.elements.name;
   const password=form.elements.password;
+  const displayName=form.elements.displayName;
+  form.querySelector('[data-staff-name]').hidden=isMember;
+  displayName.disabled=isMember;
+  displayName.required=!isMember;
+  displayName.value='';
   name.type=isMember?'text':'email';
   name.maxLength=isMember?40:254;
   password.disabled=isMember;
@@ -838,9 +847,9 @@ async function remoteSubmit(mode,values){
   let status='게임 변경 사항을 저장했습니다.';
   if(mode==='issue-account'){
     const account={role:get('role'),name:get('name')};
-    if(account.role!=='member') account.password=get('password');
+    if(account.role!=='member') Object.assign(account,{password:get('password'),displayName:get('displayName').trim()});
     const issued=await supabaseBackend.issueAccount(account);
-    status=issued.role!=='member'?`${issued.name} ${staffRoleLabels[issued.role]} 계정을 발급했습니다.`:
+    status=issued.role!=='member'?`${issued.displayName || issued.name} ${staffRoleLabels[issued.role]} 계정을 발급했습니다.`:
       `${issued.name} 회원 계정을 발급했습니다. 초기 비밀번호는 000000입니다.`;
   }else if(mode==='adjust'){
     const kind=get('kind');
@@ -978,6 +987,18 @@ document.addEventListener('click',event=>{
   if(remotePending) return;
   if(action==='logout'){supabaseBackend.logout();resetAdmin();return;}
   if(session?.role!=='admin') return;
+  if(action==='staff-name'){
+    const account=staffAccounts?.find(item=>item.id===button.dataset.id);
+    if(!account) return;
+    const name=window.prompt(`${account.email} 계정에 표시할 이름`,account.name ?? '')?.trim();
+    if(!name || name===account.name) return;
+    return runRemote(async()=>{
+      await supabaseBackend.rpc('oceans_set_staff_name',{p_user:account.id,p_name:name});
+      account.name=name;
+      message='이름을 저장했습니다.';
+      render();
+    },'이름을 저장하는 중…');
+  }
   if(action==='add-branch'){
     const name=window.prompt('추가할 지점 이름을 입력해 주세요.','')?.trim();
     if(!name) return;
