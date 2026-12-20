@@ -10,6 +10,14 @@ const statusLine=document.querySelector('#bingo-status');
 const displayLink=document.querySelector('#bingo-display');
 const fullscreen=document.querySelector('#bingo-fullscreen');
 const saveButton=document.querySelector('#bingo-save');
+const rewardPanel=document.querySelector('#bingo-reward-panel');
+const rewardLists=document.querySelector('#bingo-reward-lists');
+const rewardTypes=[
+  ['three_lines','빙고 3줄 완성',1],
+  ['full_board','빙고 전체 완성',3]
+];
+const nicknameKey=name=>name.normalize('NFC').toLowerCase();
+let highlightedName='';
 const guide='• 데일리 / 랭크 / 딥랭크 적용\n• 무료 토너먼트와 헤즈업 미적용\n• 메이드 시 핸드 오픈\n• 모든 빙고 투핸드 적용\n• 빙고 성공 시 직원에게 알려주세요.';
 const rewards='• 빙고 3줄 완성 · 매장 이용권 1장\n• 빙고 전체 완성 · 매장 이용권 3장';
 const monthPattern=/^\d{4}-(0[1-9]|1[0-2])$/;
@@ -46,24 +54,32 @@ function renderEditor(content){
   editor.elements.highHand.value=content?.highHand ?? '';
   document.querySelector('#bingo-high-hand').hidden=!created;
   document.querySelector('#bingo-editor-hint').textContent=created
-    ?'달성자 닉네임을 쉼표나 줄바꿈으로 구분해 주세요. 입력은 자동 저장됩니다.'
+    ?'미션 제목과 달성자는 자동 저장됩니다. 닉네임은 쉼표나 줄바꿈으로 구분해 주세요.'
     :'미션 제목 9개를 입력하면 이번 달 빙고를 만들 수 있어요.';
   saveButton.textContent=created?'지금 저장':'월간 빙고 생성하기';
   fields.replaceChildren(...Array.from({length:9},(_,index)=>{
     const mission=content?.missions[index];
     const cell=makeElement('fieldset','','bingo-cell');
-    cell.append(makeElement('legend',created?mission.title:`${index+1}번`));
-    const input=makeElement(created?'textarea':'input');
-    input.name=created?'names':'title';
-    input.maxLength=created?1800:80;
-    input.value=(created?mission.names:mission?.title) ?? '';
+    cell.append(makeElement('legend',`${index+1}번`));
+    const title=makeElement('input');
+    title.name='title';
+    title.maxLength=80;
+    title.value=mission?.title ?? '';
+    title.required=true;
+    title.dataset.progress='title:'+index;
+    const titleLabel=makeElement('label','미션 제목');
+    titleLabel.append(title);
+    cell.append(titleLabel);
     if(created){
-      input.rows=4;
-      input.dataset.progress=String(index);
-    }else input.required=true;
-    const label=makeElement('label',created?'달성자':'미션 제목');
-    label.append(input);
-    cell.append(label);
+      const names=makeElement('textarea');
+      names.maxLength=1800;
+      names.value=mission.names;
+      names.rows=4;
+      names.dataset.progress=String(index);
+      const label=makeElement('label','달성자');
+      label.append(names);
+      cell.append(label);
+    }
     return cell;
   }));
   editor.hidden=false;
@@ -80,14 +96,84 @@ function renderBoard(content){
   document.querySelector('#bingo-missions').replaceChildren(...content.missions.map((mission,index)=>{
     const cell=makeElement('article','','bingo-display-cell');
     const names=mission.names.split(/[,\n]+/).map(name=>name.trim()).filter(Boolean);
+    const list=makeElement('div','','bingo-names');
+    const unique=new Map(names.map(name=>[nicknameKey(name),name]));
+    for(const [key,name] of unique){
+      const chip=makeElement('button',name,'bingo-name-chip');
+      chip.type='button';
+      chip.dataset.nickname=key;
+      chip.setAttribute('aria-pressed',String(key===highlightedName));
+      list.append(chip);
+    }
+    if(!unique.size) list.textContent='아직 달성자가 없어요.';
     cell.append(makeElement('span',String(index+1).padStart(2,'0'),'bingo-tile-number'),
-      makeElement('h2',mission.title),makeElement('p',names.length?names.join(' · '):'아직 달성자가 없어요.','bingo-names'));
+      makeElement('h2',mission.title),list);
     return cell;
   }));
 }
 
+board.addEventListener('click',event=>{
+  const chip=event.target.closest('[data-nickname]');
+  if(!chip) return;
+  highlightedName=highlightedName===chip.dataset.nickname?'':chip.dataset.nickname;
+  for(const item of board.querySelectorAll('[data-nickname]')){
+    item.setAttribute('aria-pressed',String(item.dataset.nickname===highlightedName));
+  }
+});
+
+async function loadRewards(){
+  rewardPanel.hidden=!created;
+  if(!created) return;
+  try{
+    const sessionId=supabaseBackend.sessionId();
+    const rows=await supabaseBackend.rpc('oceans_bingo_rewards',{p_month:month+'-01'});
+    if(sessionId!==supabaseBackend.sessionId()) return endSession();
+    rewardLists.replaceChildren(...rewardTypes.map(([key,label,count])=>{
+      const group=makeElement('section','','bingo-reward-group');
+      group.append(makeElement('h3',`${label} · 이용권 ${count}장`));
+      const eligible=rows.filter(item=>item.reward===key);
+      if(!eligible.length) group.append(makeElement('p','아직 달성자가 없어요.','small'));
+      for(const row of eligible){
+        const line=makeElement('div','','bingo-reward-row');
+        line.append(makeElement('strong',row.nickname));
+        if(row.issuedAt) line.append(makeElement('span','지급 완료','bingo-issued'));
+        else{
+          const button=makeElement('button','지급 기록');
+          button.type='button';
+          button.setAttribute('aria-label',`${row.nickname} ${label} 보상 지급 기록`);
+          button.addEventListener('click',()=>void recordReward(row,key,count));
+          line.append(button);
+        }
+        group.append(line);
+      }
+      return group;
+    }));
+  }catch(error){
+    rewardLists.textContent=error.code==='PGRST202'?'보상 목록을 사용하려면 Supabase에 24번 SQL을 적용해 주세요.':error.message;
+  }
+}
+
+async function recordReward(row,key,count){
+  if(busy || Object.keys(pending).length) return;
+  if(!window.confirm(`${row.nickname} 님의 이용권 ${count}장 지급을 기록할까요?`)) return;
+  busy=true;
+  monthInput.disabled=true;
+  rewardPanel.inert=true;
+  try{
+    await supabaseBackend.rpc('oceans_issue_bingo_reward',{p_month:month+'-01',p_key:row.key,p_reward:key});
+    await loadRewards();
+    if(supabaseBackend.hasSession()) setStatus('보상 지급을 기록했어요.');
+  }catch(error){setStatus(error.message,true);}
+  finally{
+    rewardPanel.inert=false;
+    monthInput.disabled=false;
+    busy=false;
+    if(Object.keys(pending).length) saveTimer=setTimeout(saveProgress,200);
+  }
+}
+
 function endSession(){
-  board.hidden=editor.hidden=true;
+  board.hidden=editor.hidden=rewardPanel.hidden=true;
   setStatus('관리자 화면에 로그인한 뒤 월간 빙고를 다시 열어 주세요.',true);
 }
 
@@ -120,6 +206,7 @@ async function loadBoard(next=month){
       displayLink.hidden=!created;
       renderEditor(report.content);
       setStatus('');
+      await loadRewards();
     }
   }catch(error){
     if(!supabaseBackend.hasSession() || error.code==='42501') return endSession();
@@ -134,6 +221,10 @@ async function loadBoard(next=month){
 
 async function saveProgress(){
   if(busy || !Object.keys(pending).length) return;
+  if(Object.entries(pending).some(([key,value])=>key.startsWith('title:') && !value.trim())){
+    setStatus('미션 제목을 입력해 주세요.',true);
+    return;
+  }
   clearTimeout(saveTimer);
   busy=true;
   monthInput.disabled=true;
@@ -145,8 +236,9 @@ async function saveProgress(){
     await supabaseBackend.rpc('oceans_update_bingo_progress',{p_month:month+'-01',p_changes:changes});
     if(sessionId!==supabaseBackend.sessionId()) return endSession();
     updates?.postMessage(month);
+    await loadRewards();
     saved=true;
-    setStatus('달성자와 하이핸드가 저장됐어요.');
+    if(supabaseBackend.hasSession()) setStatus('빙고 변경사항을 저장했어요.');
   }catch(error){
     pending={...changes,...pending};
     setStatus(error.code==='PGRST202'?'자동 저장을 사용하려면 Supabase에 23번 SQL을 적용해 주세요.':error.message,true);
@@ -198,6 +290,7 @@ editor.addEventListener('submit',async event=>{
     renderEditor(content);
     updates?.postMessage(month);
     setStatus('월간 빙고를 생성했어요.');
+    await loadRewards();
   }catch(error){setStatus(error.message,true);}
   finally{
     busy=false;

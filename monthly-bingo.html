@@ -6,9 +6,9 @@
 <meta name="robots" content="noindex, nofollow">
 <title>오션스펍 · 월간 빙고</title>
 <link rel="stylesheet" href="styles.css?v=33">
-<link rel="stylesheet" href="monthly-bingo.css?v=2">
+<link rel="stylesheet" href="monthly-bingo.css?v=3">
 <script defer src="supabase-browser.js?v=4"></script>
-<script defer src="monthly-bingo.js?v=2"></script>
+<script defer src="monthly-bingo.js?v=3"></script>
 </head>
 <body data-view="admin">
 <header class="bingo-toolbar">
@@ -37,6 +37,11 @@
     </div>
     <div class="row bingo-save"><button id="bingo-save" type="submit" class="primary">월간 빙고 생성하기</button></div>
   </form>
+  <section id="bingo-reward-panel" class="panel" hidden>
+    <h2>보상 지급</h2>
+    <p class="small">이용권을 전달할 때 지급을 기록하세요. 월별로 보상마다 한 번씩 기록할 수 있어요.</p>
+    <div id="bingo-reward-lists" class="bingo-reward-lists"></div>
+  </section>
   <div class="bingo-layout" id="bingo-board" hidden>
     <aside id="bingo-notices"></aside>
     <section class="bingo-grid" id="bingo-missions" aria-label="빙고 미션과 달성자"></section>
