@@ -38,7 +38,13 @@ function activityGameCard(game,closed){
       ${table(['순위','닉네임','점수'],game.results.map(row=>[
         row.rank==null?'—':`${row.rank}위`,escapeHtml(row.nickname),row.score==null?'—':`${format(row.score)}점`
       ]),'기록된 결과가 없어요.')}</details>`:
-      `<p class="small">바이인 ${points(game.buyIn)} · 엔트리 ${format(game.entriesUsed)}${game.entryLimit==null?'':` / ${format(game.entryLimit)}`} · 남은 인원 ${format(game.remainingPlayers)}명</p>`}
+      `<p class="small">바이인 ${points(game.buyIn)} · 엔트리 ${format(game.entriesUsed)}${game.entryLimit==null?'':` / ${format(game.entryLimit)}`} · 남은 인원 ${format(game.remainingPlayers)}명</p>
+      ${Array.isArray(game.participants)?`<details open>
+        <summary>참가 회원 ${format(game.participants.length)}명</summary>
+        ${table(['닉네임','현재 상태'],game.participants.map(player=>[
+          escapeHtml(player.nickname),player.rank==null?'참가 중':`${player.rank}위 · 정산 전`
+        ]),'아직 바인한 회원이 없어요.')}
+      </details>`:''}`}
   </article>`;
 }
 
