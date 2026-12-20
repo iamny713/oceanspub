@@ -913,7 +913,8 @@ function showPrizeFields(form,useSaved=false){
 
 function render(){
   document.body.classList.toggle('admin-shell',Boolean(session));
-  header.innerHTML=`<div class="topbar">${brand()}
+  header.innerHTML=`<div class="topbar">
+    <span class="admin-wordmark" aria-label="Oceans Pub">OCEANS<span aria-hidden="true">♦</span>PUB</span>
     ${session?`${data.branches?`<div class="admin-branches">
       <div data-branch-picker></div><button type="button" data-action="add-branch">지점 추가</button>
     </div>`:''}<nav aria-label="주 메뉴">

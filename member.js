@@ -48,7 +48,7 @@ function memberNavigation(){
 
 function activityGameCard(game,closed){
   const phase=closed?'closed':!game.playerCount?'registration':game.remainingPlayers?'live':'settlement';
-  const phaseLabel={closed:'종료',registration:'참가 접수',live:'진행 중',settlement:'정산 대기'}[phase];
+  const phaseLabel={closed:'종료',registration:'참가 접수',live:'진행 중',settlement:'진행 중'}[phase];
   return `<article class="panel member-activity-game" data-phase="${phase}"><div class="heading">
     <h3>${escapeHtml(gameTitle(game))}</h3>
     <span class="member-game-phase">${phaseLabel}</span>
@@ -65,7 +65,7 @@ function activityGameCard(game,closed){
       ${Array.isArray(game.participants)?`<details open>
         <summary>참가 회원 ${format(game.participants.length)}명</summary>
         ${table(['닉네임','현재 상태'],game.participants.map(player=>[
-          escapeHtml(player.nickname),player.rank==null?'<span class="member-player-status">참가 중</span>':`<span class="member-player-status is-ranked">${player.rank}위 · 정산 전</span>`
+          escapeHtml(player.nickname),player.rank==null?'<span class="member-player-status">참가 중</span>':`<span class="member-player-status is-ranked">${player.rank}위</span>`
         ]),'아직 바인한 회원이 없어요.')}
       </details>`:''}`}
   </article>`;
