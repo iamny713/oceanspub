@@ -925,6 +925,7 @@ function render(){
         <h2 id="ranking-nav-heading">미션과 랭킹 관리</h2>
         <a class="nav-link" href="${escapeHtml(branchUrl('weekly-ranking.html'))}" target="_blank" rel="noopener">주간랭킹 <span aria-hidden="true">↗</span></a>
         <a class="nav-link" href="${escapeHtml(branchUrl('monthly-bingo.html'))}">월간 빙고</a>
+        <a class="nav-link" href="${escapeHtml(branchUrl('monthly-missions.html'))}">월간 미션</a>
       </div>
     </nav>
       <div class="account"><span>관리자</span><button data-action="refresh">새로고침</button><button data-action="logout">로그아웃</button></div>`:''}</div>`;

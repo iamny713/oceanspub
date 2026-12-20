@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>오션스펍 · 월간 미션</title>
+<link rel="stylesheet" href="styles.css?v=34">
+<link rel="stylesheet" href="monthly-bingo.css?v=4">
+<script defer src="supabase-browser.js?v=5"></script>
+<script defer src="branch-controls.js?v=1"></script>
+<script defer src="monthly-bingo.js?v=6"></script>
+</head>
+<body data-view="admin" data-program="mission">
+<header class="bingo-toolbar">
+  <div data-branch-picker></div>
+  <a id="bingo-back" href="admin.html">관리자 화면</a>
+  <label id="month-label">조회 월<input type="month" id="bingo-month" required></label>
+  <div class="row"><a id="bingo-display" href="monthly-missions.html?display=1" target="_blank" rel="noopener">게시 화면 ↗</a>
+  <button id="bingo-fullscreen" type="button" class="primary" hidden>전체화면</button></div>
+</header>
+<main class="bingo-main">
+  <header class="bingo-heading">
+    <span class="brand"><span class="brand-mark" aria-hidden="true"></span>OCEANS<span class="brand-end">PUB</span></span> <span class="branch-name" data-branch-name></span>
+    <h1 id="bingo-title">월간 미션</h1>
+    <p id="bingo-period"></p>
+  </header>
+  <p id="bingo-status" class="status" role="status"></p>
+  <form id="bingo-editor" hidden>
+    <div class="bingo-layout">
+      <aside class="bingo-editor-sidebar">
+        <section id="bingo-reward-panel" class="panel" hidden>
+          <h2>포인트 보상</h2>
+          <p class="small">지급하면 회원의 전 지점 공통 잔액에 반영돼요.</p>
+          <div id="bingo-reward-lists" class="bingo-reward-lists"></div>
+        </section>
+        <section class="panel stack"><h2>월간 미션 안내</h2>
+        <label id="bingo-high-hand" hidden>오늘의 하이핸드<textarea name="highHand" maxlength="1600" rows="3"></textarea></label>
+        <div id="bingo-fixed-notices"></div>
+        </section>
+      </aside>
+      <section class="panel"><h2>미션 6개</h2>
+        <p class="small" id="bingo-editor-hint"></p>
+        <div class="bingo-grid" id="bingo-fields"></div>
+      </section>
+    </div>
+    <div class="row bingo-save"><button id="bingo-save" type="submit" class="primary">월간 미션 생성하기</button></div>
+  </form>
+  <div class="bingo-layout" id="bingo-board" hidden>
+    <aside id="bingo-notices"></aside>
+    <section class="bingo-grid" id="bingo-missions" aria-label="미션과 달성자"></section>
+  </div>
+</main>
+</body>
+</html>
