@@ -8,9 +8,11 @@
 <link rel="stylesheet" href="styles.css?v=34">
 <link rel="stylesheet" href="monthly-bingo.css?v=5">
 <link rel="stylesheet" href="admin-ui.css?v=1">
+<link rel="stylesheet" href="tv-fit.css?v=1">
 <script defer src="supabase-browser.js?v=5"></script>
 <script defer src="branch-controls.js?v=1"></script>
 <script defer src="monthly-bingo.js?v=7"></script>
+<script defer src="tv-fit.js?v=1"></script>
 </head>
 <body data-view="admin" data-program="mission">
 <header class="bingo-toolbar">
@@ -20,7 +22,7 @@
   <div class="row"><a id="bingo-display" href="monthly-missions.html?display=1" target="_blank" rel="noopener">게시 화면 ↗</a>
   <button id="bingo-fullscreen" type="button" class="primary" hidden>전체화면</button></div>
 </header>
-<main class="bingo-main">
+<main data-tv-board class="bingo-main">
   <header class="bingo-heading">
     <span class="brand"><span class="brand-mark" aria-hidden="true"></span>OCEANS<span class="brand-end">PUB</span></span> <span class="branch-name" data-branch-name></span>
     <h1 id="bingo-title">월간 미션</h1>

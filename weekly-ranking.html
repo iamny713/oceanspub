@@ -8,9 +8,11 @@
 <link rel="stylesheet" href="styles.css?v=34">
 <link rel="stylesheet" href="weekly-ranking.css?v=3">
 <link rel="stylesheet" href="admin-ui.css?v=1">
+<link rel="stylesheet" href="tv-fit.css?v=1">
 <script defer src="supabase-browser.js?v=5"></script>
 <script defer src="branch-controls.js?v=1"></script>
 <script defer src="weekly-ranking.js?v=3"></script>
+<script defer src="tv-fit.js?v=1"></script>
 </head>
 <body data-view="admin">
 <header class="controls">
@@ -23,7 +25,7 @@
   </div>
   <button type="button" class="primary" id="fullscreen">전체화면</button>
 </header>
-<main class="ranking-board">
+<main data-tv-board class="ranking-board">
   <div class="board-header">
     <span class="brand"><span class="brand-mark" aria-hidden="true"></span>OCEANS<span class="brand-end">PUB</span></span> <span class="branch-name" data-branch-name></span>
     <h1>주간랭킹 <span>OCEANSTAR</span></h1>

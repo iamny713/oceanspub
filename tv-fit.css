@@ -1,0 +1,26 @@
+main[data-tv-board][data-tv-fit] {
+  max-width: none;
+  min-height: var(--tv-height, 0px);
+  zoom: var(--tv-scale, 1);
+  display: flex;
+  flex-direction: column;
+}
+
+[data-tv-fit] :is(.board-grid, #bingo-board, #star-content) {
+  flex: 1;
+  align-items: stretch;
+}
+
+[data-tv-fit] #star-content > div,
+[data-tv-fit] #star-content > div > .panel:first-child {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+[data-tv-fit] #star-ranking { overflow-wrap: anywhere; }
+[data-tv-fit] #star-ranking ol {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13em), 1fr));
+}
+
+[data-tv-fit] .bingo-names { gap: 3px 5px; line-height: 1.25; }
+[data-tv-fit] .bingo-name-chip { padding: 1px 5px; line-height: inherit; }
