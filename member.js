@@ -5,9 +5,25 @@ let passwordReset=false;
 let memberTab='points';
 let activityReport=null;
 const memberTabs=[
-  ['points','내 포인트'],['games','게임 현황'],['bingo','월간 빙고'],
-  ['stars','별 미션'],['missions','월간 미션'],['ranking','주간랭킹']
+  ['points','내 포인트','P'],['games','게임 현황','♠'],['bingo','월간 빙고','▦'],
+  ['stars','별 미션','★'],['missions','월간 미션','✓'],['ranking','주간랭킹','↗']
 ];
+
+function memberLedger(id){
+  const rows=data.ledger.filter(item=>item.member===id && (!ledgerKind || item.kind===ledgerKind)).slice().reverse();
+  if(!rows.length) return '<p class="empty-state">해당하는 포인트 이력이 없습니다.</p>';
+  return `<ul class="member-ledger">${rows.map(item=>`<li>
+    <div class="member-ledger-context">
+      <span class="badge" data-kind="${escapeHtml(item.kind)}">${escapeHtml(item.kind)}</span>
+      <strong>${escapeHtml(item.reason)}</strong>
+      ${transactionTime(item.at)}
+    </div>
+    <div class="member-ledger-amount">
+      <strong class="${item.amount>0?'plus':'minus'}">${item.amount>0?'+':''}${points(item.amount)}</strong>
+      <span>잔액 ${points(item.balanceAfter)}</span>
+    </div>
+  </li>`).join('')}</ul>`;
+}
 
 function memberPage(){
   const id=memberId;
@@ -15,37 +31,51 @@ function memberPage(){
   const wins=results.filter(({player})=>player.rank===1).length;
   const score=results.reduce((sum,{player})=>sum+player.score,0);
   return `
-    <section class="panel hero"><h1>${escapeHtml(memberName(id))}님의 포인트</h1>
+    <section class="panel hero member-wallet"><h1>${escapeHtml(memberName(id))}님의 포인트</h1>
       <p class="balance-label">전 지점 공통 잔액</p><div class="balance">${points(balance(id))}</div>
     </section>
+    ${memberNavigation()}
     <div class="stats">${stat('종료 게임',(data.members[0].matches ?? results.length)+'회')}${stat('우승',(data.members[0].wins ?? wins)+'회')}${stat('순위 점수',(data.members[0].score ?? score)+'점')}</div>
-    <section class="panel" id="point-history"><div class="heading"><h2>포인트 이력</h2>${ledgerFilter()}</div>${ledgerView(id)}</section>
+    <section class="panel" id="point-history"><div class="heading"><h2>포인트 이력</h2>${ledgerFilter()}</div>${memberLedger(id)}</section>
     <section class="panel" id="game-results"><h2>내 게임 성적</h2>${gameResults(id)}</section>`;
 }
 
 function memberNavigation(){
-  return `<nav class="member-shortcuts member-activity-menu" aria-label="회원 메뉴">${memberTabs.map(([tab,label])=>
-    `<button type="button" data-member-tab="${tab}" aria-current="${tab===memberTab?'page':'false'}">${label}</button>`
+  return `<nav class="member-shortcuts member-activity-menu" aria-label="회원 메뉴">${memberTabs.map(([tab,label,icon])=>
+    `<button type="button" data-member-tab="${tab}" aria-current="${tab===memberTab?'page':'false'}"><span class="member-menu-icon" aria-hidden="true">${icon}</span><span>${label}</span></button>`
   ).join('')}</nav>`;
 }
 
 function activityGameCard(game,closed){
-  return `<article class="panel member-activity-game"><div class="heading">
+  const phase=closed?'closed':!game.playerCount?'registration':game.remainingPlayers?'live':'settlement';
+  const phaseLabel={closed:'종료',registration:'참가 접수',live:'진행 중',settlement:'정산 대기'}[phase];
+  return `<article class="panel member-activity-game" data-phase="${phase}"><div class="heading">
     <h3>${escapeHtml(gameTitle(game))}</h3>
-    <span class="badge">${closed?'종료':!game.playerCount?'참가 접수':game.remainingPlayers?'진행 중':'정산 대기'}</span>
+    <span class="member-game-phase">${phaseLabel}</span>
     </div>
     ${closed?`<details><summary>경기 결과 보기</summary>
       ${table(['순위','닉네임','점수'],game.results.map(row=>[
         row.rank==null?'—':`${row.rank}위`,escapeHtml(row.nickname),row.score==null?'—':`${format(row.score)}점`
       ]),'기록된 결과가 없어요.')}</details>`:
-      `<p class="small">바이인 ${points(game.buyIn)} · 엔트리 ${format(game.entriesUsed)}${game.entryLimit==null?'':` / ${format(game.entryLimit)}`} · 남은 인원 ${format(game.remainingPlayers)}명</p>
+      `<dl class="member-game-metrics">
+        <div><dt>바이인</dt><dd>${points(game.buyIn)}</dd></div>
+        <div><dt>엔트리</dt><dd>${format(game.entriesUsed)}${game.entryLimit==null?'':` / ${format(game.entryLimit)}`}</dd></div>
+        <div><dt>남은 인원</dt><dd>${format(game.remainingPlayers)}명</dd></div>
+      </dl>
       ${Array.isArray(game.participants)?`<details open>
         <summary>참가 회원 ${format(game.participants.length)}명</summary>
         ${table(['닉네임','현재 상태'],game.participants.map(player=>[
-          escapeHtml(player.nickname),player.rank==null?'참가 중':`${player.rank}위 · 정산 전`
+          escapeHtml(player.nickname),player.rank==null?'<span class="member-player-status">참가 중</span>':`<span class="member-player-status is-ranked">${player.rank}위 · 정산 전</span>`
         ]),'아직 바인한 회원이 없어요.')}
       </details>`:''}`}
   </article>`;
+}
+
+function memberRankList(rows,names,value,empty){
+  if(!rows.length) return `<p class="empty-state">${empty}</p>`;
+  return `<ol class="member-rank-list">${rows.map(row=>`<li data-rank="${row.rank}">
+    <span class="member-rank-place">${row.rank}위</span><strong>${escapeHtml(names(row))}</strong><b>${value(row)}</b>
+  </li>`).join('')}</ol>`;
 }
 
 function memberActivity(){
@@ -56,11 +86,12 @@ function memberActivity(){
   if(memberTab==='games'){
     return `<div class="page-title heading"><div><h1>게임 현황</h1>
       <p>한국 시간 당일 19:00부터 다음 날 19:00까지</p></div>
-      <form class="row" data-form="member-activity-date"><label>영업일<input type="date" name="period" value="${escapeHtml(view.day)}" required></label><button type="submit">조회</button></form>
     </div>
     <section class="member-activity-section"><h2>진행 중인 게임</h2>
       ${view.live.map(game=>activityGameCard(game,false)).join('') || '<p class="empty-state">진행 중인 게임이 없어요.</p>'}</section>
-    <section class="member-activity-section"><h2>종료된 게임 결과</h2>
+    <section class="member-activity-section"><div class="heading member-results-heading"><h2>종료된 게임 결과</h2>
+      <form class="row" data-form="member-activity-date"><label>영업일<input type="date" name="period" value="${escapeHtml(view.day)}" required></label><button type="submit">조회</button></form>
+    </div>
       ${view.closed.map(game=>activityGameCard(game,true)).join('') || '<p class="empty-state">종료된 게임이 없어요.</p>'}</section>`;
   }
   if(memberTab==='bingo' || memberTab==='missions'){
@@ -69,10 +100,13 @@ function memberActivity(){
       <form class="row" data-form="member-activity-date"><label>조회 월<input type="month" name="period" value="${escapeHtml(view.month)}" required></label><button type="submit">조회</button></form>
     </div>
     ${view.highHand?`<section class="panel"><h2>오늘의 하이핸드</h2><p>${escapeHtml(view.highHand)}</p></section>`:''}
-    ${view.missions.length?`<div class="stats">${stat('내 달성',`${total} / ${view.missions.length}`)}${stat('받은 보상',points(view.earnedPoints))}</div>
+    ${view.missions.length?`<div class="panel member-progress">
+        <div class="heading"><h2>내 달성 ${total} / ${view.missions.length}</h2><strong>받은 보상 ${points(view.earnedPoints)}</strong></div>
+        <progress aria-label="미션 달성률" value="${total}" max="${view.missions.length}"></progress>
+      </div>
       <section class="panel member-mission-board" data-program="${memberTab}">
         ${view.missions.map(item=>`<article data-completed="${item.completed}"><h3>${escapeHtml(item.title)}</h3>
-          <p>${item.completed?'달성':'진행 중'}</p></article>`).join('')}
+          <p><span aria-hidden="true">${item.completed?'✓':'○'}</span> ${item.completed?'달성':'진행 중'}</p></article>`).join('')}
       </section>`:'<p class="empty-state">이 달에 등록된 미션이 없어요.</p>'}`;
   }
   if(memberTab==='stars'){
@@ -80,16 +114,12 @@ function memberActivity(){
       ${stat('내 누적 별',format(view.mine.total)+'개')}${stat('보상에 쓸 수 있는 별',format(view.mine.available)+'개')}
     </div>
     <section class="panel"><h2>누적 별 랭킹</h2>
-      ${table(['순위','닉네임','누적 별'],view.ranking.map(row=>[
-        `${row.rank}위`,escapeHtml(row.nickname),format(row.total)+'개'
-      ]),'아직 지급된 별이 없어요.',true)}</section>`;
+      ${memberRankList(view.ranking,row=>row.nickname,row=>format(row.total)+'개','아직 지급된 별이 없어요.')}</section>`;
   }
   return `<div class="page-title"><h1>주간랭킹</h1>
     <p>${transactionTime(view.startsAt)} ~ ${transactionTime(view.endsAt)} (KST)</p></div>
     <section class="panel"><h2>주간 TOP 10</h2>
-      ${table(['순위','닉네임','점수'],view.ranking.map(row=>[
-        `${row.rank}위`,escapeHtml(row.nicknames.join(' · ')),format(row.score)+'점'
-      ]),'집계된 경기 결과가 없어요.',true)}</section>`;
+      ${memberRankList(view.ranking,row=>row.nicknames.join(' · '),row=>format(row.score)+'점','집계된 경기 결과가 없어요.')}</section>`;
 }
 
 async function loadMemberActivity(tab,day=null){
@@ -125,14 +155,15 @@ function passwordResetForm(){
 
 function render(){
   document.body.classList.toggle('member-shell',Boolean(memberId));
-  header.innerHTML=`<div class="topbar">${brand()}
+  header.innerHTML=`<div class="topbar">
+    <span class="member-wordmark" aria-label="Oceans Pub">OCEANS<span aria-hidden="true">♦</span>PUB</span>
     <div class="account">
       <button type="button" data-action="install-member-app" ${hideMemberInstallButton()?'hidden':''}>앱 설치</button>
-      ${memberId?`<div data-branch-picker></div><span>${escapeHtml(memberName(memberId))}</span>
+      ${memberId?`<div data-branch-picker></div><span class="member-account-name">${escapeHtml(memberName(memberId))}</span>
       <button data-action="refresh">새로고침</button><button data-action="logout">로그아웃</button>`:''}
     </div></div>`;
   app.innerHTML=`<p class="status" role="status">${escapeHtml(message)}</p>`+
-    (passwordReset?passwordResetForm():memberId?memberNavigation()+memberActivity():loginPage({
+    (passwordReset?passwordResetForm():memberId?(memberTab==='points'?'':memberNavigation())+memberActivity():loginPage({
       subtitle:'내 포인트와 게임 기록',title:'회원 로그인',nameLabel:'닉네임',
       passwordLabel:'숫자 비밀번호',numeric:true
     }));
