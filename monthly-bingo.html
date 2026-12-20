@@ -6,9 +6,9 @@
 <meta name="robots" content="noindex, nofollow">
 <title>오션스펍 · 월간 빙고</title>
 <link rel="stylesheet" href="styles.css?v=33">
-<link rel="stylesheet" href="monthly-bingo.css?v=1">
+<link rel="stylesheet" href="monthly-bingo.css?v=2">
 <script defer src="supabase-browser.js?v=4"></script>
-<script defer src="monthly-bingo.js?v=1"></script>
+<script defer src="monthly-bingo.js?v=2"></script>
 </head>
 <body data-view="admin">
 <header class="bingo-toolbar">
@@ -26,17 +26,16 @@
   <p id="bingo-status" class="status" role="status"></p>
   <form id="bingo-editor" hidden>
     <div class="bingo-layout">
-      <section class="panel stack"><h2>게시 안내</h2>
-        <label>오늘의 하이핸드<textarea name="highHand" maxlength="1600" rows="3" placeholder="예: AAAA 포카드 · 김님"></textarea></label>
-        <label>안내사항<textarea name="guide" maxlength="1600" rows="5"></textarea></label>
-        <label>보상 안내<textarea name="rewards" maxlength="1600" rows="5"></textarea></label>
+      <section class="panel stack"><h2>월간 빙고 안내</h2>
+        <label id="bingo-high-hand" hidden>오늘의 하이핸드<textarea name="highHand" maxlength="1600" rows="3"></textarea></label>
+        <div id="bingo-fixed-notices"></div>
       </section>
       <section class="panel"><h2>빙고 미션 9칸</h2>
-        <p class="small">달성자 닉네임은 쉼표나 줄바꿈으로 구분해 주세요.</p>
+        <p class="small" id="bingo-editor-hint"></p>
         <div class="bingo-grid" id="bingo-fields"></div>
       </section>
     </div>
-    <div class="row bingo-save"><button type="submit" value="draft">임시 저장</button><button type="submit" value="publish" class="primary">게시하기</button></div>
+    <div class="row bingo-save"><button id="bingo-save" type="submit" class="primary">월간 빙고 생성하기</button></div>
   </form>
   <div class="bingo-layout" id="bingo-board" hidden>
     <aside id="bingo-notices"></aside>

@@ -46,3 +46,6 @@
   #bingo-fields { grid-template-columns: minmax(0,1fr); }
   .bingo-display-cell { padding: 8px; }
 }
+.bingo-display .bingo-note { padding: clamp(10px,1.25vw,18px); margin-bottom: 10px; }
+.bingo-display .bingo-note h2 { margin-bottom: 6px; }
+.bingo-display .bingo-note p { line-height: 1.45; }
