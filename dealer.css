@@ -58,3 +58,8 @@
   padding: 12px; background: var(--accent-wash); border-radius: 12px;
 }
 .dealer-entry-bar button { min-height: 44px; }
+
+.dealer-entry-counts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.dealer-entry-counts span {
+  padding: 2px 6px; border-radius: 6px; background: var(--accent-wash); font-size: .83rem;
+}

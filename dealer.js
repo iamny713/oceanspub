@@ -15,12 +15,14 @@ function playerRows(game){
   return game.players.map(player=>`<li>
     <div><strong>${escapeHtml(player.nickname)}</strong>
       <span class="dealer-result">${player.rank===null?'순위 미입력':`${player.rank}위 · ${points(player.prize)}`}</span>
+      ${player.entries?`<div class="dealer-entry-counts">${Object.entries(entryKinds).map(([kind,label])=>
+        `<span>${label} <strong>${format(player.entries[kind])}회</strong></span>`).join('')}</div>`:''}
     </div>
     <button type="button" data-player="${escapeHtml(player.id)}" aria-label="${escapeHtml(player.nickname)} ${player.rank===null?'순위 입력':'결과 수정'}">${player.rank===null?'순위 입력':'수정'}</button>
   </li>`).join('');
 }
 
-function renderDealer(){
+function renderDealer(keepDialog=false){
   header.innerHTML=`<div class="topbar dealer-top"><span class="dealer-brand">OCEANS <b>♦</b> PUB</span>
     ${snapshot?'<div class="dealer-tools"><div data-branch-picker></div><button type="button" data-dealer="refresh">새로고침</button><button type="button" data-dealer="logout">로그아웃</button></div>':''}</div>`;
   const status=`<p class="status" role="status">${escapeHtml(message)}</p>`;
@@ -32,7 +34,7 @@ function renderDealer(){
   const game=snapshot.games[0];
   const otherBranch=branches.find(item=>item.slug===snapshot.activeBranch && item.slug!==supabaseBackend.branch);
   const ready=Boolean(game?.players.length && game.players.every(player=>player.rank!==null && player.prize!==null));
-  app.innerHTML=status+`<div class="dealer-heading"><div><h1>내 게임</h1><p>${escapeHtml(snapshot.dealerName ?? '딜러')}</p></div>
+  const content=status+`<div class="dealer-heading"><div><h1>내 게임</h1><p>${escapeHtml(snapshot.dealerName ?? '딜러')}</p></div>
     ${snapshot.dealerName && !snapshot.activeBranch && snapshot.templates.length?'<button type="button" class="primary" data-dealer="open">게임 등록</button>':''}</div>
     <section class="panel dealer-games">
     ${game?`<h2>${escapeHtml(gameLabel(game))}</h2>
@@ -49,8 +51,13 @@ function renderDealer(){
       otherBranch?`<p>담당 게임이 ${escapeHtml(otherBranch.name)}에서 진행 중입니다.</p>
         <a href="${escapeHtml(branchUrl(location.href,otherBranch.slug))}">담당 게임 보기</a>`:
       `<p class="empty-state">${!snapshot.dealerName?'관리자에게 딜러 이름 등록을 요청해 주세요.':
-        snapshot.templates.length?'담당 게임이 없습니다. 게임을 등록해 주세요.':'관리자가 게임 종류를 등록하면 새 게임을 열 수 있습니다.'}</p>`}</section>
-    <dialog class="dealer-dialog" aria-labelledby="dealer-dialog-title"></dialog>`;
+        snapshot.templates.length?'담당 게임이 없습니다. 게임을 등록해 주세요.':'관리자가 게임 종류를 등록하면 새 게임을 열 수 있습니다.'}</p>`}</section>`;
+  if(keepDialog){
+    app.querySelector('[data-dealer-content]').innerHTML=content;
+  }else{
+    app.innerHTML=`<div data-dealer-content>${content}</div>
+      <dialog class="dealer-dialog" aria-labelledby="dealer-dialog-title"></dialog>`;
+  }
 }
 
 async function connectDealer(load){
@@ -131,8 +138,24 @@ async function saveEntry(values){
   if(kind==='buy') game.players.push({id:member,nickname:entryMembers.find(item=>item.id===member).nickname,rank:null,prize:null});
   if(kind==='reentry' && player) Object.assign(player,{rank:null,prize:null});
   if(kind!=='rebuy') game.entriesUsed+=1;
-  await updateAfterWrite(entryKinds[kind]+'을 등록했습니다.');
-  app.querySelector('[data-dealer="entry"]')?.focus();
+  message=entryKinds[kind]+'을 등록했습니다.';
+  try { await refreshDealer(); }
+  catch { message+=' 최신 목록은 새로고침해 주세요.'; }
+  if(!snapshot) return;
+  const dialog=app.querySelector('dialog[open]');
+  const form=dialog?.querySelector('[data-form="entry"]');
+  if(!form || snapshot.games[0]?.id!==game.id){
+    renderDealer();
+    return;
+  }
+  renderDealer(true);
+  const feedback=dialog.querySelector('[data-result-feedback]');
+  feedback.textContent=message;
+  feedback.dataset.tone='success';
+  form.elements.search.value='';
+  form.elements.member.value='';
+  renderEntryMembers(form);
+  form.elements.search.focus();
 }
 
 function editPlayer(game,player){
