@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>오션스펍 · 별 미션</title>
+<link rel="stylesheet" href="styles.css?v=34">
+<link rel="stylesheet" href="star-mission.css?v=1">
+<script defer src="supabase-browser.js?v=5"></script>
+<script defer src="branch-controls.js?v=1"></script>
+<script defer src="star-mission.js?v=1"></script>
+</head>
+<body data-view="admin">
+<header class="star-toolbar">
+  <a id="star-back" href="admin.html">관리자 화면</a>
+  <div data-branch-picker></div>
+  <a id="star-display" href="star-mission.html?display=1" target="_blank" rel="noopener">랭킹 화면 ↗</a>
+  <button id="star-fullscreen" class="primary" type="button" hidden>전체화면</button>
+</header>
+<main class="star-main">
+  <div class="page-title">
+    <span class="brand"><span class="brand-mark" aria-hidden="true"></span>OCEANS<span class="brand-end">PUB</span></span>
+    <span class="branch-name" data-branch-name></span>
+    <h1>별 미션</h1>
+    <p>별 20개를 모으면 20P를 받을 수 있어요.</p>
+  </div>
+  <p id="star-status" class="status" role="status"></p>
+  <div class="star-layout" id="star-content" hidden>
+    <aside>
+      <section class="panel" id="star-grant-panel">
+        <h2>별 지급</h2>
+        <form id="star-grant" class="stack">
+          <label>회원 검색<input name="query" type="search" placeholder="닉네임 검색" autocomplete="off"></label>
+          <label>회원<select name="member" required></select></label>
+          <label>지급 사유<select name="reason" required></select></label>
+          <label>별 개수<input name="amount" type="number" min="1" max="2147483647" step="1" required></label>
+          <button class="primary" type="submit">별 지급</button>
+        </form>
+      </section>
+      <section class="panel" id="star-rules">
+        <h2>별 획득 기준</h2>
+        <dl id="star-methods"></dl>
+        <p class="small">별 20개마다 20P 보상을 받을 수 있어요. 랭킹에는 누적 별 개수가 표시됩니다.</p>
+      </section>
+    </aside>
+    <div>
+      <section class="panel">
+        <h2>누적 별 랭킹</h2>
+        <div id="star-ranking"></div>
+      </section>
+      <section class="panel" id="star-history">
+        <h2>별 지급 및 보상 이력</h2>
+        <div id="star-history-rows"></div>
+        <div class="row">
+          <button type="button" id="star-history-previous">이전</button>
+          <button type="button" id="star-history-next">다음</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+</body>
+</html>
