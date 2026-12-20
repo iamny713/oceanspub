@@ -2,6 +2,8 @@
 
 let session=null;
 let tab='points';
+let staffAccounts=null;
+const staffRoleLabels={admin:'관리자',dealer:'딜러'};
 let selectedMember=data.members[0]?.id;
 const pendingRequests=new Map();
 const liveGames=()=>data.games.filter(game=>!game.closed);
@@ -690,10 +692,24 @@ function memberAdmin(){
   </div>`;
 }
 
+async function loadStaffAccounts(){
+  const activeSession=supabaseBackend.sessionId();
+  const accounts=await supabaseBackend.rpc('oceans_staff_accounts');
+  if(supabaseBackend.sessionId()===activeSession) staffAccounts=accounts;
+}
+
 function accountPage(){
-  return `<h1>계정 발급</h1><section class="panel">
+  return `<h1>계정 관리</h1>
+    <section class="panel">
+      <div class="row"><h2>관리자 · 딜러 계정</h2><a href="${escapeHtml(branchUrl('dealer.html'))}" target="_blank" rel="noopener">딜러 로그인 열기 ↗</a></div>
+      ${staffAccounts===null?'<p>계정 목록을 불러오지 못했습니다. 새로고침해 주세요.</p>':
+        table(['계정 유형','이메일','발급일 (한국 시간)'],staffAccounts.map(account=>[
+          staffRoleLabels[account.role],escapeHtml(account.email || '—'),transactionTime(account.createdAt)
+        ]),'발급된 관리자 · 딜러 계정이 없습니다.',true)}
+    </section>
+    <section class="panel"><h2>새 계정 발급</h2>
     <form class="stack" data-form="issue-account">
-      <label>계정 유형<select name="role"><option value="member">회원</option><option value="admin">관리자</option></select></label>
+      <label>계정 유형<select name="role"><option value="member">회원</option><option value="admin">관리자</option><option value="dealer">딜러</option></select></label>
       <label><span data-account-name>닉네임</span><input name="name" maxlength="40" autocomplete="off" required></label>
       <p data-member-password-hint>초기 비밀번호는 <strong>000000</strong>입니다. 회원이 첫 로그인에서 새 비밀번호를 설정합니다.</p>
       <label data-account-password hidden>비밀번호 (12자 이상)
@@ -705,7 +721,7 @@ function accountPage(){
 
 function setAccountFields(form){
   const isMember=form.elements.role.value==='member';
-  form.querySelector('[data-account-name]').textContent=isMember?'닉네임':'관리자 이메일';
+  form.querySelector('[data-account-name]').textContent=isMember?'닉네임':staffRoleLabels[form.elements.role.value]+' 이메일';
   form.querySelector('[data-account-password]').hidden=isMember;
   form.querySelector('[data-member-password-hint]').hidden=!isMember;
   const name=form.elements.name;
@@ -747,6 +763,7 @@ async function refreshRemote(member=selectedMember){
 }
 
 function resetAdmin(){
+  staffAccounts=null;
   session=null;
   pendingRequests.clear();
   allLedger=null;
@@ -821,9 +838,9 @@ async function remoteSubmit(mode,values){
   let status='게임 변경 사항을 저장했습니다.';
   if(mode==='issue-account'){
     const account={role:get('role'),name:get('name')};
-    if(account.role==='admin') account.password=get('password');
+    if(account.role!=='member') account.password=get('password');
     const issued=await supabaseBackend.issueAccount(account);
-    status=issued.role==='admin'?`${issued.name} 관리자 계정을 발급했습니다.`:
+    status=issued.role!=='member'?`${issued.name} ${staffRoleLabels[issued.role]} 계정을 발급했습니다.`:
       `${issued.name} 회원 계정을 발급했습니다. 초기 비밀번호는 000000입니다.`;
   }else if(mode==='adjust'){
     const kind=get('kind');
@@ -884,7 +901,10 @@ async function remoteSubmit(mode,values){
   }
   // The write has completed. Clear the form even if the follow-up read fails.
   message=status;
-  try { await refreshRemote(nextMember); }
+  try {
+    if(mode==='issue-account') await loadStaffAccounts();
+    else await refreshRemote(nextMember);
+  }
   catch { message+= ' 목록을 갱신하려면 새로고침 버튼을 눌러 주세요.'; }
   ledgerKind='';
   render();
@@ -921,7 +941,7 @@ function render(){
       <div class="nav-group" role="group" aria-labelledby="shop-nav-heading">
         <h2 id="shop-nav-heading">매장 관리</h2>
         ${[
-          ['points','포인트 관리'],['point-stats','통계'],['games','게임 진행'],['templates','게임 종류'],['members','회원 관리'],['accounts','계정 발급']
+          ['points','포인트 관리'],['point-stats','통계'],['games','게임 진행'],['templates','게임 종류'],['members','회원 관리'],['accounts','계정 관리']
         ].map(([id,label])=>`<button data-action="tab" data-tab="${id}" aria-current="${tab===id}">${label}</button>`).join('')}
       </div>
       <div class="nav-group" role="group" aria-labelledby="ranking-nav-heading">
@@ -975,6 +995,10 @@ document.addEventListener('click',event=>{
       title?.focus({preventScroll:true});
       window.scrollTo(0,0);
     };
+    if(nextTab==='accounts'){
+      showTab();
+      return runRemote(async()=>{await loadStaffAccounts();render();},'계정 목록을 불러오는 중…');
+    }
     if(nextTab==='point-stats'){
       return runRemote(async()=>{
         [,pointStatistics]=await Promise.all([
@@ -1056,6 +1080,7 @@ document.addEventListener('click',event=>{
           loadGameStatistics(gameStatistics.from,gameStatistics.to,dailyStatistics.day),loadPointStatistics(pointStatistics)
         ]);
       }
+      else if(tab==='accounts') await loadStaffAccounts();
       else await refreshRemote();
       message='';
       render();

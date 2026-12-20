@@ -1,0 +1,50 @@
+:root {
+  --ink: #26221c;
+  --muted: #645b4d;
+  --line: #e7e0d4;
+  --base: #f7f4ee;
+  --deep: #231f17;
+  --accent: #47371e;
+  --accent-deep: #332611;
+  --accent-wash: #f1e7d2;
+  background: var(--base);
+}
+#header { background: #211e19; color: #f9f2e1; }
+.dealer-top { max-width: 900px; }
+.dealer-brand { font: bold 1.15rem Georgia, serif; white-space: nowrap; }
+.dealer-brand b { color: #e8c37d; }
+.dealer-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dealer-tools button, .dealer-tools select { color: var(--ink); }
+#app { max-width: 900px; margin-inline: auto; padding: 24px 16px 48px; }
+.dealer-heading, .dealer-participants, .dealer-dialog-head, .dealer-players li {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.dealer-heading { margin-bottom: 18px; }
+.dealer-heading p, .dealer-participants span, .dealer-result { color: var(--muted); }
+.dealer-heading p { margin-top: 6px; }
+.dealer-heading button { flex-shrink: 0; }
+.dealer-note { padding: 12px; background: var(--accent-wash); border-radius: 12px; margin-bottom: 14px; }
+.dealer-games h2 span { font-size: .86em; color: var(--muted); margin-left: .25em; }
+.dealer-participants { margin-top: 24px; margin-bottom: 8px; }
+.dealer-participants h2, .dealer-dialog-head h2 { margin: 0; overflow-wrap: anywhere; }
+.dealer-players { list-style: none; padding: 0; margin: 0; }
+.dealer-players li { padding: 12px 0; border-top: 1px solid var(--line); }
+.dealer-players strong { overflow-wrap: anywhere; }
+.dealer-players button { flex-shrink: 0; }
+.dealer-result { display: block; margin-top: 3px; font-size: .9rem; }
+.dealer-dialog {
+  width: min(440px, calc(100% - 24px)); max-height: calc(100dvh - 24px);
+  padding: 20px; border: 1px solid var(--line); border-radius: var(--radius);
+  color: var(--ink); background: var(--paper);
+}
+.dealer-dialog::backdrop { background: #211e19a8; }
+.dealer-dialog-head { margin-bottom: 14px; }
+.dealer-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.dealer-fields input, .dealer-fields select { width: 100%; min-width: 0; }
+.dealer-tools button, .dealer-heading button, .dealer-players button, .dealer-dialog button { min-height: 44px; }
+@media (max-width: 540px) {
+  .dealer-top { flex-wrap: wrap; gap: 8px; padding: 12px 16px; }
+  .dealer-tools { width: 100%; }
+  .dealer-tools button { padding-inline: 9px; }
+  .dealer-heading h1 { font-size: 1.7rem; }
+}

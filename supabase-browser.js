@@ -155,7 +155,7 @@ const supabaseBackend = (() => {
         if(error.code!=='PGRST202') throw error;
       }
     }
-    const snapshot=await rpc('oceans_snapshot');
+    const snapshot=await rpc(role==='dealer'?'oceans_dealer_snapshot':'oceans_snapshot');
     if(currentSession().id!==id) throw new Error('다시 로그인해 주세요.');
     return snapshot;
   }
