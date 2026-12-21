@@ -535,3 +535,10 @@ dialog.member-password-panel::backdrop { background: #102b38a8; }
   .member-activity-menu { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .member-mission-board[data-program="missions"] { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+
+.prize-fields {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px;
+  min-width: 0; margin: 0; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: 10px;
+}
+.prize-fields legend { font-weight: 750; padding-inline: 4px; }
+.prize-fields input { width: 100%; min-width: 0; }

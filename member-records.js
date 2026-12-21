@@ -86,7 +86,7 @@ function achievementStanding(){
 }
 
 function achievementBadge(index){
-  return `<img class="achievement-emblem" src="icons/achievement-grades/${index+1}.webp" alt="" width="96" height="80">`;
+  return `<img class="achievement-emblem" src="icons/achievement-grades/${index+1}.png" alt="" width="96" height="80">`;
 }
 
 function memberWalletAchievement(){

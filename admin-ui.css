@@ -58,4 +58,17 @@ body[data-view="admin"] :is(.controls,.star-toolbar,.bingo-toolbar) :is(button,s
 }
 body[data-view="admin"] :is(.controls,.star-toolbar,.bingo-toolbar) .primary { background: #765522; border-color: #765522; }
 
-.rules.rules-with-currency > label:last-child { grid-column: 2 / -1; }
+.rules.rules-with-prize { grid-template-columns: 2.3rem minmax(0,1fr); }
+.rules-with-prize > .prize-fields { grid-column: 2 / -1; }
+.registered-template {
+  padding: 14px; margin-bottom: 14px; border: 1px solid var(--line);
+  border-radius: 13px; background: var(--paper);
+}
+.registered-template:last-child { margin-bottom: 0; }
+.registered-template-title { align-items: center; gap: 8px 14px; }
+.registered-template-title h3 { font-size: 1.15rem; margin: 0 0 4px; }
+.registered-template-title button { flex-shrink: 0; }
+.template-category-form { align-items: flex-end; gap: 8px; margin-block: 12px; }
+.template-category-form :is(select,button) { min-height: 44px; }
+.member-directory-balances { display: grid; justify-items: end; text-align: right; }
+.member-directory-balances small { color: var(--muted); white-space: nowrap; }

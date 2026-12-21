@@ -14,7 +14,7 @@ function gameLabel(game){
 function playerRows(game){
   return game.players.map(player=>`<li>
     <div><strong>${escapeHtml(player.nickname)}</strong>
-      <span class="dealer-result">${player.rank===null?'순위 미입력':`${player.rank}위 · ${gameAmount(player.prize,player.prizeCurrency)}`}</span>
+      <span class="dealer-result">${player.rank===null?'순위 미입력':`${player.rank}위 · ${resultPrizeLabel(player)}`}</span>
       ${player.entries?`<div class="dealer-entry-counts">${Object.entries(entryKinds).map(([kind,label])=>
         `<span>${label} <strong>${format(player.entries[kind])}회</strong></span>`).join('')}</div>`:''}
     </div>
@@ -136,7 +136,7 @@ async function saveEntry(values){
   if(!snapshot) return;
   const player=game.players.find(item=>item.id===member);
   if(kind==='buy') game.players.push({id:member,nickname:entryMembers.find(item=>item.id===member).nickname,rank:null,prize:null});
-  if(kind==='reentry' && player) Object.assign(player,{rank:null,prize:null});
+  if(kind==='reentry' && player) Object.assign(player,{rank:null,prize:null,prizeTickets:0});
   if(kind!=='rebuy') game.entriesUsed+=1;
   message=entryKinds[kind]+'을 등록했습니다.';
   try { await refreshDealer(); }
@@ -163,10 +163,8 @@ function editPlayer(game,player){
   const available=Array.from({length:game.players.length},(_,i)=>game.players.length-i).filter(rank=>!used.has(rank));
   const rank=player.rank ?? available[0];
   showDialog(escapeHtml(player.nickname)+' · 결과 입력',`<form class="stack" data-form="result" data-player-id="${escapeHtml(player.id)}">
-    <div class="dealer-fields"><label>순위<select name="rank" required>${options(available.map(item=>[item,item+'위']),rank)}</select></label>
-    <label>${game.buyCurrency!==undefined?'프라이즈 수량':'프라이즈 (P)'}<input name="prize" type="number" inputmode="numeric" min="0" max="2147483647" required value="${player.prize ?? game.rules[rank-1]?.prize ?? 0}"></label></div>
-    ${game.buyCurrency!==undefined?`<label>프라이즈 화폐<select name="prizeCurrency">${options(currencyOptions,
-      player.rank===null?(game.rules[rank-1]?.prizeCurrency ?? 'points'):(player.prizeCurrency ?? 'points'))}</select></label>`:''}
+    <label>순위<select name="rank" required>${options(available.map(item=>[item,item+'위']),rank)}</select></label>
+    ${prizeFields(snapshot.combinedPrizes,player.rank===null?game.rules[rank-1]:player)}
     <button class="primary">결과 저장</button>
     ${player.rank===null?'':'<button type="button" data-dealer="undo">순위 입력 취소</button>'}
   </form>`);
@@ -183,14 +181,15 @@ async function saveResult(form,undo=false){
   const player=game.players.find(item=>item.id===form.dataset.playerId);
   const rank=undo?null:Number(form.elements.rank.value);
   const prize=undo?null:Number(form.elements.prize.value);
-  const prizeCurrency=undo?null:form.elements.prizeCurrency?.value;
-  await supabaseBackend.rpc(prizeCurrency?'oceans_game_command_with_currency':'oceans_game_command',{
-    ...(prizeCurrency?{p_prize_currency:prizeCurrency}:{}),
+  const prizeTickets=undo?0:Number(form.elements.prizeTickets?.value ?? 0);
+  const combined=!undo && Boolean(form.elements.prizeTickets);
+  await supabaseBackend.rpc(combined?'oceans_game_command_with_prizes':'oceans_game_command',{
+    ...(combined?{p_prize_tickets:prizeTickets}:{}),
     p_action:undo?'undo_out':'out',p_game:game.id,p_member:player.id,p_rank:rank,p_prize:prize,
     p_request_id:game.settlementEditId
   });
   if(!snapshot) return;
-  Object.assign(player,{rank,prize,prizeCurrency});
+  Object.assign(player,{rank,prize,prizeTickets,prizeCurrency:'points'});
   await updateAfterWrite(undo?'순위 입력을 취소했습니다.':'결과를 저장했습니다.');
   Array.from(app.querySelectorAll('[data-player]')).find(button=>button.dataset.player===player.id)?.focus();
 }
@@ -238,8 +237,9 @@ app.addEventListener('change',event=>{
     const player=game.players.find(item=>item.id===field.form.dataset.playerId);
     const rank=Number(field.value);
     const rule=game.rules[rank-1];
-    field.form.elements.prize.value=(player.rank===rank?player.prize:rule?.prize) ?? 0;
-    if(field.form.elements.prizeCurrency) field.form.elements.prizeCurrency.value=(player.rank===rank?player.prizeCurrency:rule?.prizeCurrency) ?? 'points';
+    const defaults=prizeAmounts(player.rank===rank?player:rule);
+    field.form.elements.prize.value=defaults.points;
+    if(field.form.elements.prizeTickets) field.form.elements.prizeTickets.value=defaults.tickets;
   }
 });
 

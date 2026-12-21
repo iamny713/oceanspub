@@ -13,6 +13,29 @@ const points=value=>`${format(value)} P`;
 const ticketName='오션스 프리미엄 티켓';
 const currencyOptions=[['points','포인트'],['ticket',ticketName]];
 const gameAmount=(value,currency)=>currency==='ticket'?`티켓 ${format(value)}장`:points(value);
+function prizeAmounts(result){
+  return {
+    points:result?.prizeCurrency==='ticket'?0:(result?.prize ?? 0),
+    tickets:result?.prizeTickets ?? (result?.prizeCurrency==='ticket'?result.prize ?? 0:0)
+  };
+}
+function prizeLabel(pointAmount,ticketAmount){
+  return [pointAmount?points(pointAmount):'',ticketAmount?gameAmount(ticketAmount,'ticket'):''].filter(Boolean).join(' + ') || '0 P';
+}
+function resultPrizeLabel(result){
+  const amounts=prizeAmounts(result);
+  return prizeLabel(amounts.points,amounts.tickets);
+}
+function prizeFields(combined,defaults={},required=true){
+  const amounts=prizeAmounts(defaults);
+  const field=(name,label,value)=>`<label>${label}<input name="${name}" type="number" min="0" max="2147483647"
+    step="1" inputmode="numeric" value="${value}" ${required?'required':'placeholder="0"'}></label>`;
+  if(!combined) return field('prize','프라이즈 (P)',required?amounts.points:'');
+  return `<fieldset class="prize-fields"><legend>프라이즈</legend>
+    ${field('prize','포인트 (P)',required?amounts.points:'')}
+    ${field('prizeTickets','프리미엄 티켓 (장)',required?amounts.tickets:'')}
+  </fieldset>`;
+}
 function ticketHistory(rows){
   const kinds={issue:'발급',revoke:'회수',buy_in:'바이인',refund:'반환',award:'프라이즈'};
   return table(['구분','사유','수량','잔액','시각'],rows.map(row=>[
@@ -90,7 +113,7 @@ function gameResults(id,games=data.games){
   return table(['게임','종료 시간','순위','순위 점수','획득 포인트'],
     finishedResults(id,games).slice().sort((a,b)=>Date.parse(b.game.closedAt)-Date.parse(a.game.closedAt) || b.game.no-a.game.no).map(({game,player})=>[
       escapeHtml(gameTitle(game)),game.closedAt?escapeHtml(time(game.closedAt)):'—',`${player.rank}위`,
-      format(player.score),gameAmount(player.prize,player.prizeCurrency)
+      format(player.score),resultPrizeLabel(player)
     ]),'아직 종료된 참가 게임이 없습니다.',true);
 }
 
