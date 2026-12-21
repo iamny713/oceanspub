@@ -46,6 +46,7 @@ const achievementGroups=[
   ]]
 ];
 const hiddenAchievements=[
+  ['프로포커플레이어','proPokerPlayer','같은 주에 MTT·오션스 대회에서 3위 이내 머니인 2회 (일요일 19시 시작)'],
   ['노리바인 대회 우승','noRebuyTournamentWin','첫 바이인만으로 오션스 대회 우승'],
   ['일주일 개근','consecutiveVisits','7일 연속 출석',7],
   ['보름 개근','consecutiveVisits','15일 연속 출석',15],
