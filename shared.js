@@ -10,6 +10,16 @@ const escapeHtml=value=>String(value ?? '').replace(/[&<>"']/g,
   char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 const format=value=>value.toLocaleString('ko-KR');
 const points=value=>`${format(value)} P`;
+const ticketName='오션스 프리미엄 티켓';
+const currencyOptions=[['points','포인트'],['ticket',ticketName]];
+const gameAmount=(value,currency)=>currency==='ticket'?`티켓 ${format(value)}장`:points(value);
+function ticketHistory(rows){
+  const kinds={issue:'발급',revoke:'회수',buy_in:'바이인',refund:'반환',award:'프라이즈'};
+  return table(['구분','사유','수량','잔액','시각'],rows.map(row=>[
+    kinds[row.kind],escapeHtml(row.reason),`${row.amount>0?'+':''}${format(row.amount)}장`,
+    `${format(row.balanceAfter)}장`,transactionTime(row.at)
+  ]),'티켓 이용 내역이 없어요.',true);
+}
 const time=value=>new Intl.DateTimeFormat('ko-KR',{
   timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
 }).format(new Date(value));
@@ -80,7 +90,7 @@ function gameResults(id,games=data.games){
   return table(['게임','종료 시간','순위','순위 점수','획득 포인트'],
     finishedResults(id,games).slice().sort((a,b)=>Date.parse(b.game.closedAt)-Date.parse(a.game.closedAt) || b.game.no-a.game.no).map(({game,player})=>[
       escapeHtml(gameTitle(game)),game.closedAt?escapeHtml(time(game.closedAt)):'—',`${player.rank}위`,
-      format(player.score),points(player.prize)
+      format(player.score),gameAmount(player.prize,player.prizeCurrency)
     ]),'아직 종료된 참가 게임이 없습니다.',true);
 }
 

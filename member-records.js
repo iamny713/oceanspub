@@ -222,7 +222,7 @@ function memberGameStatsPage(){
       ${stat('참가',format(played)+'회')}${stat('최고 하루 연승',format(streak)+'연승')}
       ${recordRateStat('우승률',wins,played,rate)}${recordRateStat('머니인율',cashes,played,rate)}
     </div>
-    <p class="small record-note">머니인율은 정산된 참가 경기 중 프라이즈를 1P 이상 받은 비율이에요.</p>
+    <p class="small record-note">머니인율은 정산된 참가 경기 중 포인트나 티켓 프라이즈를 받은 비율이에요.</p>
     <section class="panel"><h2>게임 구분별 성적</h2>
       ${table(['게임 종류','참가','우승률','머니인율'],types.map(row=>[
         escapeHtml(row.name),format(row.played)+'경기',rate(row.wins,row.played),rate(row.cashes,row.played)

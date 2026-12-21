@@ -33,11 +33,13 @@ function memberPage(){
   return `
     <section class="panel hero member-wallet"><h1>${escapeHtml(memberName(id))}님의 포인트</h1>
       <p class="balance-label">전 지점 공통 잔액</p><div class="balance">${points(balance(id))}</div>
+      ${data.premiumTickets?`<p class="balance-label">${ticketName} <strong>${format(data.members[0].ticketBalance)}장</strong></p>`:''}
       ${memberWalletAchievement()}
     </section>
     ${memberNavigation()}
     <div class="stats">${stat('종료 게임',(data.members[0].matches ?? results.length)+'회')}${stat('우승',(data.members[0].wins ?? wins)+'회')}${stat('순위 점수',(data.members[0].score ?? score)+'점')}</div>
     <section class="panel" id="point-history"><div class="heading"><h2>포인트 이력</h2>${ledgerFilter()}</div>${memberLedger(id)}</section>
+    ${data.premiumTickets?`<section class="panel"><h2>프리미엄 티켓 내역</h2>${ticketHistory(data.tickets ?? [])}</section>`:''}
     <section class="panel" id="game-results"><h2>내 게임 성적</h2>${gameResults(id)}</section>`;
 }
 
@@ -59,7 +61,7 @@ function activityGameCard(game,closed){
         row.rank==null?'—':`${row.rank}위`,escapeHtml(row.nickname),row.score==null?'—':`${format(row.score)}점`
       ]),'기록된 결과가 없어요.')}</details>`:
       `<dl class="member-game-metrics">
-        <div><dt>바이인</dt><dd>${points(game.buyIn)}</dd></div>
+        <div><dt>바이인</dt><dd>${gameAmount(game.buyIn,game.buyCurrency)}</dd></div>
         <div><dt>엔트리</dt><dd>${format(game.entriesUsed)}${game.entryLimit==null?'':` / ${format(game.entryLimit)}`}</dd></div>
         <div><dt>남은 인원</dt><dd>${format(game.remainingPlayers)}명</dd></div>
       </dl>
@@ -191,11 +193,13 @@ async function showMember(snapshot){
   const activeSession=supabaseBackend.sessionId();
   const id=snapshot.members[0]?.id;
   if(!id) throw new Error('등록된 회원을 찾을 수 없습니다.');
-  const [ledger,records]=await Promise.all([
+  const [ledger,records,tickets]=await Promise.all([
     supabaseBackend.rpc('oceans_ledger',{p_member:id}),
-    readMemberRecords().catch(()=>null)
+    readMemberRecords().catch(()=>null),
+    snapshot.premiumTickets?supabaseBackend.rpc('oceans_ticket_history',{p_member:id}):[]
   ]);
   snapshot.ledger=ledger;
+  snapshot.tickets=tickets;
   if(!activeSession || activeSession!==supabaseBackend.sessionId()) throw new Error('다시 로그인해 주세요.');
   data=snapshot;
   memberRecords=records;

@@ -57,3 +57,5 @@ body[data-view="admin"] :is(.controls,.star-toolbar,.bingo-toolbar) :is(button,s
   color: #fffdfa;
 }
 body[data-view="admin"] :is(.controls,.star-toolbar,.bingo-toolbar) .primary { background: #765522; border-color: #765522; }
+
+.rules.rules-with-currency > label:last-child { grid-column: 2 / -1; }

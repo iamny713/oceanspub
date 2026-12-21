@@ -318,9 +318,10 @@ function reasonOptions(kind){
 }
 
 function ruleRow(rank){
-  return `<div class="rules"><strong>${rank}위</strong>
+  return `<div class="rules ${data.premiumTickets?'rules-with-currency':''}"><strong>${rank}위</strong>
     <label>순위 점수<input name="score" type="number" step="1" value="0" required></label>
-    <label>기본 프라이즈 P<input name="prize" type="number" min="0" step="1" placeholder="미설정"></label>
+    <label>기본 프라이즈<input name="prize" type="number" min="0" step="1" placeholder="미설정"></label>
+    ${data.premiumTickets?`<label>프라이즈 화폐<select name="prizeCurrency">${options(currencyOptions,'points')}</select></label>`:''}
   </div>`;
 }
 
@@ -366,7 +367,7 @@ function updateEntryRegistration(form){
     return Boolean(player);
   }):[];
   filterMemberPicker(form.querySelector('[data-member-picker]'),eligible.map(member=>[
-    member.id,`${member.name} · ${points(balance(member.id))}`
+    member.id,`${member.name} · ${game.buyCurrency==='ticket'?gameAmount(member.ticketBalance,'ticket'):points(balance(member.id))}`
   ]));
   form.querySelector('[data-register-entry]').disabled=!eligible.length;
   updateEntryCharge(form,true);
@@ -381,17 +382,17 @@ function updateEntryCharge(form,reset=false){
   if(input){
     input.closest('[data-buy-amount-field]').hidden=!custom;
     input.disabled=!custom || !form.elements.member.value;
-    form.querySelector('[data-entry-amount-label]').textContent=`${entryKinds[kind]} 차감액 P`;
+    form.querySelector('[data-entry-amount-label]').textContent=`${entryKinds[kind]} 차감량 (${game.buyCurrency==='ticket'?'장':'P'})`;
     if(reset) input.value=game.buyIn;
   }
   const amount=custom?input.value:game.buyIn;
   const remaining=game.entryLimit==null?null:Math.max(0,game.entryLimit-game.entriesUsed);
-  const charge=amount===''?'차감액 입력':Number(amount)===0?'차감 없음':points(Number(amount))+' 차감';
+  const charge=amount===''?'차감액 입력':Number(amount)===0?'차감 없음':gameAmount(Number(amount),game.buyCurrency)+' 차감';
   form.querySelector('[data-entry-note]').textContent=kind!=='rebuy' && remaining===0
     ?'남은 엔트리가 없습니다.'
     :`${entryKinds[kind]} · ${charge} · 남은 엔트리 ${entryLimitLabel(remaining)}`;
   form.querySelector('[data-register-entry]').textContent=amount!=='' && Number(amount)===0
-    ?`무료 ${entryKinds[kind]} 등록`:'등록하고 포인트 차감';
+    ?`무료 ${entryKinds[kind]} 등록`:'등록하고 차감';
 }
 
 const gameCategoryOptions=[
@@ -406,7 +407,8 @@ function templatePage(){
         ${data.gameCategories?`<label>게임 구분<select name="category" required>${options([
           ['','게임 구분 선택'],...gameCategoryOptions
         ],'')}</select></label><p class="small">같은 구분의 게임은 회원 통계와 업적에 합산돼요.</p>`:''}
-        <label>바이인 P<input name="buyIn" type="number" min="0" step="1" required></label>
+        ${data.premiumTickets?`<label>바이인 화폐<select name="buyCurrency">${options(currencyOptions,'points')}</select></label>`:''}
+        <label>바이인 수량<input name="buyIn" type="number" min="0" step="1" required></label>
         ${data.entryManagement?entryLimitField():''}
         <div id="rules" class="stack">${ruleRow(1)}${ruleRow(2)}</div>
         <p class="small">기본 프라이즈를 비우면 아웃 기록에서 0P가 자동으로 채워집니다.</p>
@@ -415,7 +417,7 @@ function templatePage(){
       </form>
     </section>
     <section class="panel"><h2>등록된 게임 종류</h2>
-      ${data.templates.map(template=>`<div class="heading"><h3>${escapeHtml(template.name)} · 바이인 ${points(template.buyIn)}${data.entryManagement?` · 최대 엔트리 ${entryLimitLabel(template.entryLimit)}`:''}</h3>
+      ${data.templates.map(template=>`<div class="heading"><h3>${escapeHtml(template.name)} · 바이인 ${gameAmount(template.buyIn,template.buyCurrency)}${data.entryManagement?` · 최대 엔트리 ${entryLimitLabel(template.entryLimit)}`:''}</h3>
         <button type="button" class="danger" data-action="archive-template" data-template="${escapeHtml(template.id)}">종류 삭제</button></div>
         ${data.gameCategories?`<form class="row" data-form="template-category">
           <input type="hidden" name="template" value="${escapeHtml(template.id)}">
@@ -423,7 +425,7 @@ function templatePage(){
           <button type="submit">구분 저장</button>
         </form>`:''}
         ${table(['순위','점수','프라이즈'],template.rules.map((rule,index)=>[
-          `${index+1}위`,format(rule.score),rule.prize===null?'미설정 (기본 0P)':points(rule.prize)
+          `${index+1}위`,format(rule.score),rule.prize===null?'미설정 (기본 0P)':gameAmount(rule.prize,rule.prizeCurrency)
         ]),'등록된 순위가 없습니다.')}`).join('') || '<p class="small">등록된 게임 종류가 없습니다.</p>'}
     </section>
   </div>`;
@@ -439,7 +441,8 @@ function gameResultForm(game,player){
     <input type="hidden" name="game" value="${game.no}">
     <input type="hidden" name="member" value="${escapeHtml(player.member)}">
     <label>순위<select name="rank" autofocus>${options(ranks.map(rank=>[rank,`${rank}위`]),player.rank ?? ranks.at(-1))}</select></label>
-    <label>프라이즈 P<input name="prize" type="number" min="0" step="1" required></label>
+    ${data.premiumTickets?`<label>프라이즈 화폐<select name="prizeCurrency">${options(currencyOptions,'points')}</select></label>`:''}
+    <label>프라이즈 수량<input name="prize" type="number" min="0" step="1" required></label>
     <p class="small">게임을 종료하면 저장한 프라이즈를 한 번에 지급합니다.</p>
     <p class="status" role="status" data-result-feedback></p>
     <div class="row result-dialog-actions"><button type="button" data-action="close-result-editor">닫기</button>
@@ -448,16 +451,22 @@ function gameResultForm(game,player){
 </dialog>`;
 }
 
+function prizeSummary(rows,amount,currency){
+  const pointTotal=rows.reduce((total,row)=>total+(currency(row)==='ticket'?0:amount(row)),0);
+  const ticketTotal=rows.reduce((total,row)=>total+(currency(row)==='ticket'?amount(row):0),0);
+  return [pointTotal?points(pointTotal):'',ticketTotal?gameAmount(ticketTotal,'ticket'):''].filter(Boolean).join(' + ') || '0 P';
+}
+
 function settlementReversalDialog(game,rows){
-  const total=rows.reduce((sum,row)=>sum+row.amount,0);
+  const total=prizeSummary(rows,row=>row.amount,row=>row.currency);
   return `<dialog class="panel result-dialog settlement-dialog" aria-labelledby="settlement-dialog-title">
     <div class="stack">
       <h2 id="settlement-dialog-title">정산 취소 후 수정</h2>
       <p class="small">${escapeHtml(gameTitle(game))}</p>
-      <p>프라이즈 ${points(total)}를 회수하고 게임을 다시 엽니다. 순위와 프라이즈는 수정할 수 있고, 바이인 차감 기록은 유지됩니다.</p>
-      ${table(['회원','회수 포인트','예상 잔액'],rows.map(row=>[
-        escapeHtml(row.nickname),points(row.amount),
-        `${points(row.balanceAfter)}${row.balanceAfter<0?' · 마이너스':''}`
+      <p>프라이즈 ${total}를 회수하고 게임을 다시 엽니다. 순위와 프라이즈는 수정할 수 있고, 바이인 차감 기록은 유지됩니다.</p>
+      ${table(['회원','회수 프라이즈','예상 잔액'],rows.map(row=>[
+        escapeHtml(row.nickname),gameAmount(row.amount,row.currency),
+        `${gameAmount(row.balanceAfter,row.currency)}${row.balanceAfter<0?' · 마이너스':''}`
       ]),'회수할 프라이즈가 없습니다.',true)}
       <p class="status" role="status" data-result-feedback></p>
       <div class="row result-dialog-actions">
@@ -485,17 +494,17 @@ function gameCard(game){
     </div>
     ${game.closed && game.closedAt?`<p class="game-closed-time">종료 시각 ${transactionTime(game.closedAt)} (KST)</p>`:''}
     ${'dealerName' in game?`<p class="game-card-meta">담당 딜러 <strong>${escapeHtml(game.dealerName ?? '미지정')}</strong></p>`:''}
-    <p class="game-card-meta">바이인 ${points(game.buyIn)} · 참가 ${game.players.length}명
+    <p class="game-card-meta">바이인 ${gameAmount(game.buyIn,game.buyCurrency)} · 참가 ${game.players.length}명
     ${!game.closed && game.players.length?` · 남은 인원 <strong>${open.length}명</strong>`:''}
     ${data.entryManagement?` · 엔트리 ${game.entriesUsed} / ${entryLimitLabel(game.entryLimit)}`:''}</p>
     ${game.closed?`<details class="game-results-detail"><summary>경기 결과 보기</summary>`:''}
     ${table(['회원','상태','순위','프라이즈',...(data.entryManagement?['참가 내역']:[]),...(canCancel || canEdit?['관리']:[])],game.players.map(player=>[
       escapeHtml(memberName(player.member)),player.rank===null?'참가 중':canEdit?'결과 저장됨':'아웃 기록',
       player.rank===null?'—':`${player.rank}위`,
-      player.prize===null?'—':points(player.prize),
+      player.prize===null?'—':gameAmount(player.prize,player.prizeCurrency),
       ...(data.entryManagement?[Object.entries(entryKinds).filter(([key])=>player.entries?.[key])
         .map(([key,label])=>`${label} ${player.entries[key]}회`+
-          (key==='buy' && player.firstBuyAmount!=null?` (${points(player.firstBuyAmount)})`:'')).join(' · ') || '—']:[]),
+          (key==='buy' && player.firstBuyAmount!=null?` (${gameAmount(player.firstBuyAmount,game.buyCurrency)})`:'')).join(' · ') || '—']:[]),
       ...(canCancel || canEdit?[`<div class="row game-player-actions">
         ${canEdit?`<button type="button" data-action="edit-result" data-game="${game.no}" data-member="${escapeHtml(player.member)}">${player.rank===null?'순위·프라이즈 입력':'결과 수정'}</button>`:''}
         ${canEdit && player.rank!==null?`<button type="button" data-action="undo-result" data-game="${game.no}" data-member="${escapeHtml(player.member)}">아웃 취소</button>`:''}
@@ -511,7 +520,8 @@ function gameCard(game){
       <input type="hidden" name="game" value="${game.no}">
       ${memberPicker('아웃 회원',open.map(player=>[player.member,memberName(player.member)]))}
       <label>확정 순위<select name="rank">${options(ranks.map(rank=>[rank,`${rank}위`]),ranks.at(-1))}</select></label>
-      <label>프라이즈 P<input name="prize" type="number" min="0" step="1" placeholder="템플릿 값 확인"></label>
+      ${data.premiumTickets?`<label>프라이즈 화폐<select name="prizeCurrency">${options(currencyOptions,'points')}</select></label>`:''}
+    <label>프라이즈 수량<input name="prize" type="number" min="0" step="1" placeholder="템플릿 값 확인"></label>
       <small data-prize-note></small>
       <button class="primary">아웃 기록</button>
     </form>`:''}
@@ -633,7 +643,7 @@ function gamePage(){
     <section class="panel game-open-panel"><h2>게임 열기</h2>
       ${data.templates.length?`<form class="stack" data-form="open">
         <label>게임 종류<select name="template">${options(data.templates.map(item=>[
-          item.id,`${item.name} · ${points(item.buyIn)}`
+          item.id,`${item.name} · ${gameAmount(item.buyIn,item.buyCurrency)}`
         ]))}</select></label>
         ${data.entryManagement?entryLimitField(data.templates[0].entryLimit):''}
         ${staffAccounts!==null?`<label>담당 딜러 (선택)<select name="dealer">${options([
@@ -646,7 +656,7 @@ function gamePage(){
       ${data.entryManagement?entryRegistration(running):accepting.length?`<form class="stack" data-form="buy">
         ${memberPicker('회원',memberChoices())}
         <label>게임 번호<select name="game">${options(accepting.map(game=>[
-          game.no,`${gameTitle(game)} · ${points(game.buyIn)}`
+          game.no,`${gameTitle(game)} · ${gameAmount(game.buyIn,game.buyCurrency)}`
         ]))}</select></label><button class="primary">등록하고 포인트 차감</button>
       </form>`:'<p class="small">참가 접수 중인 게임이 없습니다.</p>'}
     </section>
@@ -697,9 +707,19 @@ function memberAdmin(){
       ${selected?`<section class="panel hero">
         <div class="heading"><h2>${escapeHtml(selected.name)}</h2>
         ${data.memberPasswordReset?`<button type="button" data-action="reset-member-password" data-id="${escapeHtml(selected.id)}">비밀번호 초기화</button>`:''}
-        </div><p class="balance-label">사용 가능 포인트</p>
+        </div>${selected.memberName?`<p>회원 이름 ${escapeHtml(selected.memberName)}</p>`:''}<p class="balance-label">사용 가능 포인트</p>
         <div class="balance">${points(selected.balance)}</div>
       </section>
+      ${data.premiumTickets?`<section class="panel"><h2>${ticketName}</h2>
+        <p>보유 <strong>${format(selected.ticketBalance)}장</strong></p>
+        <form class="stack" data-form="adjust-tickets">
+          <input type="hidden" name="member" value="${escapeHtml(selected.id)}">
+          <label>처리<select name="kind"><option value="issue">발급</option><option value="revoke">회수</option></select></label>
+          <label>수량 (장)<input name="amount" type="number" min="1" max="2147483647" required></label>
+          <label>사유<input name="reason" maxlength="120" required></label><button class="primary">티켓 처리</button>
+        </form>
+        ${ticketHistory(data.tickets ?? [])}
+      </section>`:''}
       <div class="stats member-metrics">${memberMetrics.map(([label,value,unit])=>stat(label,format(value(selected))+unit)).join('')}</div>
       <section class="panel"><h2>경기 결과</h2>${gameResults(selectedMember,data.entryManagement?memberHistory.games:data.games)}
         ${data.entryManagement && (memberHistory.games.length || memberHistory.cursors.length>1)?historyControls(memberHistory,'member'):''}
@@ -730,7 +750,7 @@ function accountPage(){
     <form class="stack" data-form="issue-account">
       <label>계정 유형<select name="role"><option value="member">회원</option><option value="admin">관리자</option><option value="dealer">딜러</option></select></label>
       <label><span data-account-name>닉네임</span><input name="name" maxlength="40" autocomplete="off" required></label>
-      <label data-staff-name hidden>이름<input name="displayName" maxlength="40" autocomplete="off" disabled></label>
+      <label>이름<input name="displayName" maxlength="40" autocomplete="off" required></label>
       <p data-member-password-hint>초기 비밀번호는 <strong>000000</strong>입니다. 회원이 첫 로그인에서 새 비밀번호를 설정합니다.</p>
       <label data-account-password hidden>비밀번호 (12자 이상)
         <input name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password" disabled></label>
@@ -747,9 +767,6 @@ function setAccountFields(form){
   const name=form.elements.name;
   const password=form.elements.password;
   const displayName=form.elements.displayName;
-  form.querySelector('[data-staff-name]').hidden=isMember;
-  displayName.disabled=isMember;
-  displayName.required=!isMember;
   displayName.value='';
   name.type=isMember?'text':'email';
   name.maxLength=isMember?40:254;
@@ -773,6 +790,7 @@ async function applySnapshot(next,member=selectedMember){
   if(id && (tab==='members' || (tab==='points' && !ledger))){
     next.ledger=await supabaseBackend.rpc('oceans_ledger',{p_member:id});
   }
+  if(next.premiumTickets && tab==='members' && id) next.tickets=await supabaseBackend.rpc('oceans_ticket_history',{p_member:id});
   const closed=next.entryManagement && tab==='games'?await loadHistory(emptyHistory(gameHistory.day)):null;
   const memberClosed=next.entryManagement && tab==='members' && id?await loadHistory(emptyHistory(),id):null;
   if(!activeSession || activeSession!==supabaseBackend.sessionId()) throw new Error('다시 로그인해 주세요.');
@@ -871,11 +889,15 @@ async function remoteSubmit(mode,values){
     return;
   }
   if(mode==='issue-account'){
-    const account={role:get('role'),name:get('name')};
-    if(account.role!=='member') Object.assign(account,{password:get('password'),displayName:get('displayName').trim()});
+    const account={role:get('role'),name:get('name'),displayName:get('displayName').trim()};
+    if(account.role!=='member') account.password=get('password');
     const issued=await supabaseBackend.issueAccount(account);
     status=issued.role!=='member'?`${issued.displayName || issued.name} ${staffRoleLabels[issued.role]} 계정을 발급했습니다.`:
       `${issued.name} 회원 계정을 발급했습니다. 초기 비밀번호는 000000입니다.`;
+  }else if(mode==='adjust-tickets'){
+    nextMember=get('member');
+    await retryableRpc('oceans_adjust_tickets',{p_member:nextMember,p_kind:get('kind'),p_amount:Number(get('amount')),p_reason:get('reason')});
+    status='티켓을 처리했습니다.';
   }else if(mode==='adjust'){
     const kind=get('kind');
     if(!positiveInteger(get('amount')) || !adjustmentReasons[kind]?.includes(get('reason'))){
@@ -891,7 +913,7 @@ async function remoteSubmit(mode,values){
     const payload={p_game:get('game'),p_member:get('member'),p_kind:kind};
     if(data.entryAmountOverride && (kind==='buy' || data.entryAmountOverride==='all')){
       const amount=get('entryAmount');
-      if(!positiveInteger(amount,true)) throw new Error('차감액에는 0 이상의 정수를 입력해 주세요.');
+      if(!positiveInteger(amount,true)) throw new Error('차감량에는 0 이상의 정수를 입력해 주세요.');
       payload.p_amount=Number(amount);
     }
     await retryableRpc('oceans_register_game_entry',payload);
@@ -900,8 +922,10 @@ async function remoteSubmit(mode,values){
     const payload={p_action:mode};
     if(mode==='template'){
       const prizes=values.getAll('prize');
+      const currencies=values.getAll('prizeCurrency');
       Object.assign(payload,{p_name:get('name'),p_buy_in:Number(get('buyIn')),
-        p_rules:values.getAll('score').map((score,index)=>({score:Number(score),prize:prizes[index]===''?null:Number(prizes[index])}))});
+        p_rules:values.getAll('score').map((score,index)=>({score:Number(score),prize:prizes[index]===''?null:Number(prizes[index]),
+          ...(currencies.length?{prizeCurrency:currencies[index]}:{})}))});
     }
     if(mode==='open') payload.p_template=get('template');
     if(get('game')) payload.p_game=get('game');
@@ -913,6 +937,7 @@ async function remoteSubmit(mode,values){
     if(mode==='out'){
       payload.p_rank=Number(get('rank'));
       payload.p_prize=get('prize')===''?null:Number(get('prize'));
+      if(get('prizeCurrency')) payload.p_prize_currency=get('prizeCurrency');
     }
     const entryLimit=get('entryLimit');
     if(data.entryManagement && mode==='open'){
@@ -921,18 +946,19 @@ async function remoteSubmit(mode,values){
       await retryableRpc('oceans_open_game',open);
     }else if(data.entryManagement && mode==='template'){
       delete payload.p_action;
-      await supabaseBackend.rpc('oceans_register_template',{
+      await supabaseBackend.rpc(data.premiumTickets?'oceans_register_template_with_currency':'oceans_register_template',{
         ...payload,p_entry_limit:entryLimit===''?null:Number(entryLimit),
-        ...(data.gameCategories?{p_category:get('category')}:{})
+        ...(data.gameCategories?{p_category:get('category')}:{}),
+        ...(data.premiumTickets?{p_buy_currency:get('buyCurrency')}:{})
       });
     }else if(mode==='open') await retryableRpc('oceans_game_command',payload);
-    else await supabaseBackend.rpc('oceans_game_command',payload);
+    else await supabaseBackend.rpc(payload.p_prize_currency?'oceans_game_command_with_currency':'oceans_game_command',payload);
     if(data.editableResults && ['out','undo_out'].includes(mode)){
       const player=data.games.find(item=>item.no===Number(payload.p_game))?.players.find(item=>item.member===payload.p_member);
       if(player){
         const rule=data.games.find(item=>item.no===Number(payload.p_game)).rules[payload.p_rank-1];
         Object.assign(player,mode==='out'
-          ?{rank:payload.p_rank,score:rule?.score ?? 0,prize:payload.p_prize}
+          ?{rank:payload.p_rank,score:rule?.score ?? 0,prize:payload.p_prize,prizeCurrency:payload.p_prize_currency ?? rule?.prizeCurrency ?? 'points'}
           :{rank:null,score:null,prize:null});
       }
       status=mode==='out'?'결과를 저장했습니다.':'아웃을 취소했습니다.';
@@ -956,12 +982,14 @@ async function remoteSubmit(mode,values){
 
 function showPrizeFields(form,useSaved=false){
   const game=data.games.find(item=>item.no===Number(form.elements.game.value));
-  const prize=game.rules[Number(form.elements.rank.value)-1]?.prize ?? null;
+  const rule=game.rules[Number(form.elements.rank.value)-1];
+  const prize=rule?.prize ?? null;
   form.elements.prize.readOnly=!allLedger && prize!==null;
   form.elements.prize.required=Boolean(allLedger) || prize===null;
   const saved=useSaved && form.hasAttribute('data-result-editor')
-    ?game.players.find(item=>item.member===form.elements.member.value)?.prize:null;
-  form.elements.prize.value=saved ?? prize ?? 0;
+    ?game.players.find(item=>item.member===form.elements.member.value):null;
+  form.elements.prize.value=saved?.prize ?? prize ?? 0;
+  if(form.elements.prizeCurrency) form.elements.prizeCurrency.value=(saved?.rank===Number(form.elements.rank.value)?saved.prizeCurrency:null) ?? rule?.prizeCurrency ?? 'points';
   if(form.hasAttribute('data-result-editor')) return;
   form.querySelector('[data-prize-note]').textContent=prize===null
     ?'기본 프라이즈가 없어 0P를 채웠습니다. 필요하면 수정할 수 있습니다.'
@@ -1071,6 +1099,7 @@ document.addEventListener('click',event=>{
         }
         else{
           data.ledger=await supabaseBackend.rpc('oceans_ledger',{p_member:selectedMember});
+          if(data.premiumTickets) data.tickets=await supabaseBackend.rpc('oceans_ticket_history',{p_member:selectedMember});
           if(data.entryManagement) memberHistory=await loadHistory(emptyHistory(),selectedMember);
         }
         showTab();
@@ -1223,12 +1252,12 @@ document.addEventListener('click',event=>{
     const player=game?.players.find(item=>item.member===button.dataset.member && item.rank===null);
     if(!player) return;
     const name=memberName(player.member);
-    if(!window.confirm(`#${game.no} ${game.name}에서 ${name} 회원의 참가를 취소할까요? 실제 차감한 포인트가 반환됩니다.`)) return;
+    if(!window.confirm(`#${game.no} ${game.name}에서 ${name} 회원의 참가를 취소할까요? 실제 차감한 수량이 반환됩니다.`)) return;
     return runRemote(async()=>{
       const refunded=await retryableRpc('oceans_cancel_member_entry',{p_game:game.no,p_member:player.member});
       game.players=game.players.filter(item=>item.member!==player.member);
       game.entriesUsed-=(player.entries?.buy ?? 0)+(player.entries?.reentry ?? 0);
-      message=refunded?`${name} 회원의 참가를 취소하고 ${points(refunded)}를 반환했습니다.`:`${name} 회원의 참가를 취소했습니다. 반환할 포인트는 없습니다.`;
+      message=refunded?`${name} 회원의 참가를 취소하고 ${gameAmount(refunded,game.buyCurrency)}를 반환했습니다.`:`${name} 회원의 참가를 취소했습니다. 반환할 바이인은 없습니다.`;
       try{await refreshRemote();}
       catch{message+=' 최신 잔액은 새로고침 후 확인해 주세요.';}
       render();
@@ -1251,8 +1280,8 @@ document.addEventListener('click',event=>{
   if(action==='finish'){
     const game=liveGames().find(item=>item.no===Number(button.dataset.game));
     if(data.editableResults && game){
-      const total=game.players.reduce((sum,player)=>sum+(player.prize ?? 0),0);
-      if(!window.confirm(`#${game.no} 게임을 종료하고 저장된 프라이즈 총 ${points(total)}를 지급할까요?`)) return;
+      const total=prizeSummary(game.players,player=>player.prize ?? 0,player=>player.prizeCurrency);
+      if(!window.confirm(`#${game.no} 게임을 종료하고 저장된 프라이즈 총 ${total}를 지급할까요?`)) return;
     }
     const values=new FormData();
     values.set('game',button.dataset.game);

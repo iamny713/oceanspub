@@ -14,7 +14,7 @@ function gameLabel(game){
 function playerRows(game){
   return game.players.map(player=>`<li>
     <div><strong>${escapeHtml(player.nickname)}</strong>
-      <span class="dealer-result">${player.rank===null?'순위 미입력':`${player.rank}위 · ${points(player.prize)}`}</span>
+      <span class="dealer-result">${player.rank===null?'순위 미입력':`${player.rank}위 · ${gameAmount(player.prize,player.prizeCurrency)}`}</span>
       ${player.entries?`<div class="dealer-entry-counts">${Object.entries(entryKinds).map(([kind,label])=>
         `<span>${label} <strong>${format(player.entries[kind])}회</strong></span>`).join('')}</div>`:''}
     </div>
@@ -39,7 +39,7 @@ function renderDealer(keepDialog=false){
     <section class="panel dealer-games">
     ${game?`<h2>${escapeHtml(gameLabel(game))}</h2>
       ${game.buyIn!==undefined?`<div class="dealer-entry-bar">
-        <p>기본 바이인 ${points(game.buyIn)} · 엔트리 ${game.entriesUsed} / ${game.entryLimit ?? '무제한'}</p>
+        <p>기본 바이인 ${gameAmount(game.buyIn,game.buyCurrency)} · 엔트리 ${game.entriesUsed} / ${game.entryLimit ?? '무제한'}</p>
         <button type="button" class="primary" data-dealer="entry">바이인 등록</button>
       </div>`:''}
       <div class="dealer-participants"><h2>참가자</h2><span>입력 완료 ${game.players.filter(player=>player.rank!==null).length} / ${game.players.length}명</span></div>
@@ -116,7 +116,7 @@ async function openEntryDialog(game){
     <label>등록 유형<select name="kind">${options(Object.entries(entryKinds),'buy')}</select></label>
     <label>닉네임 검색<input name="search" type="search" placeholder="닉네임 입력" autocomplete="off" autofocus></label>
     <label><span id="dealer-entry-member-label">회원</span><select name="member" aria-labelledby="dealer-entry-member-label" required></select></label>
-    <p>${game.buyIn===0?'무료 등록':`등록 시 ${points(game.buyIn)} 차감`}</p>
+    <p>${game.buyIn===0?'무료 등록':`등록 시 ${gameAmount(game.buyIn,game.buyCurrency)} 차감`}</p>
     <button type="submit" class="primary" data-entry-label>바인 등록</button>
   </form>`);
   renderEntryMembers(app.querySelector('[data-form="entry"]'));
@@ -164,7 +164,9 @@ function editPlayer(game,player){
   const rank=player.rank ?? available[0];
   showDialog(escapeHtml(player.nickname)+' · 결과 입력',`<form class="stack" data-form="result" data-player-id="${escapeHtml(player.id)}">
     <div class="dealer-fields"><label>순위<select name="rank" required>${options(available.map(item=>[item,item+'위']),rank)}</select></label>
-    <label>프라이즈 (P)<input name="prize" type="number" inputmode="numeric" min="0" max="2147483647" required value="${player.prize ?? game.rules[rank-1]?.prize ?? 0}"></label></div>
+    <label>${game.buyCurrency!==undefined?'프라이즈 수량':'프라이즈 (P)'}<input name="prize" type="number" inputmode="numeric" min="0" max="2147483647" required value="${player.prize ?? game.rules[rank-1]?.prize ?? 0}"></label></div>
+    ${game.buyCurrency!==undefined?`<label>프라이즈 화폐<select name="prizeCurrency">${options(currencyOptions,
+      player.rank===null?(game.rules[rank-1]?.prizeCurrency ?? 'points'):(player.prizeCurrency ?? 'points'))}</select></label>`:''}
     <button class="primary">결과 저장</button>
     ${player.rank===null?'':'<button type="button" data-dealer="undo">순위 입력 취소</button>'}
   </form>`);
@@ -181,12 +183,14 @@ async function saveResult(form,undo=false){
   const player=game.players.find(item=>item.id===form.dataset.playerId);
   const rank=undo?null:Number(form.elements.rank.value);
   const prize=undo?null:Number(form.elements.prize.value);
-  await supabaseBackend.rpc('oceans_game_command',{
+  const prizeCurrency=undo?null:form.elements.prizeCurrency?.value;
+  await supabaseBackend.rpc(prizeCurrency?'oceans_game_command_with_currency':'oceans_game_command',{
+    ...(prizeCurrency?{p_prize_currency:prizeCurrency}:{}),
     p_action:undo?'undo_out':'out',p_game:game.id,p_member:player.id,p_rank:rank,p_prize:prize,
     p_request_id:game.settlementEditId
   });
   if(!snapshot) return;
-  Object.assign(player,{rank,prize});
+  Object.assign(player,{rank,prize,prizeCurrency});
   await updateAfterWrite(undo?'순위 입력을 취소했습니다.':'결과를 저장했습니다.');
   Array.from(app.querySelectorAll('[data-player]')).find(button=>button.dataset.player===player.id)?.focus();
 }
@@ -233,7 +237,9 @@ app.addEventListener('change',event=>{
     const game=snapshot.games[0];
     const player=game.players.find(item=>item.id===field.form.dataset.playerId);
     const rank=Number(field.value);
-    field.form.elements.prize.value=(player.rank===rank?player.prize:game.rules[rank-1]?.prize) ?? 0;
+    const rule=game.rules[rank-1];
+    field.form.elements.prize.value=(player.rank===rank?player.prize:rule?.prize) ?? 0;
+    if(field.form.elements.prizeCurrency) field.form.elements.prizeCurrency.value=(player.rank===rank?player.prizeCurrency:rule?.prizeCurrency) ?? 'points';
   }
 });
 
