@@ -214,6 +214,7 @@ function resetMember(){
   recordsView='grade';
   recordsPeriod='month';
   recordsFilter='all';
+  challengeMonth=null;
   message='';
   render();
 }
@@ -293,6 +294,12 @@ header.addEventListener('click',event=>{
 });
 
 app.addEventListener('change',event=>{
+  if(event.target.matches('[data-challenge-month]')){
+    challengeMonth=event.target.value;
+    render();
+    app.querySelector('[data-challenge-month]')?.focus({preventScroll:true});
+    return;
+  }
   if(!event.target.matches('[data-ledger-filter]')) return;
   ledgerKind=event.target.value;
   render();

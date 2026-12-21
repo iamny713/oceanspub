@@ -4,6 +4,7 @@ let memberRecords=null;
 let recordsView='grade';
 let recordsPeriod='month';
 let recordsFilter='all';
+let challengeMonth=null;
 
 const achievementGrades=[
   ['루키',0],['크루',5],['레귤러',10],['스페셜리스트',17],['챌린저',25],
@@ -127,6 +128,36 @@ function achievementCard(name,value,unit,goals){
   </article>`;
 }
 
+function monthlyComboPage(){
+  const history=memberRecords.monthlyChallenge;
+  if(!history?.length) return '';
+  const selected=history.find(item=>item.month===challengeMonth) ?? history[0];
+  const checks=[
+    ['빙고 1줄 완성',selected.bingoLines,1,'줄'],
+    ['월간 미션 3개 달성',selected.missions,3,'개'],
+    ['주간랭킹 10위 이내',selected.top10,1,'회'],
+    ['별 10개 획득',selected.stars,10,'개']
+  ];
+  const completed=checks.filter(([,value,goal])=>value>=goal).length;
+  return `<section class="panel monthly-combo">
+    <div class="heading">
+      <div><p class="small">월간 도전</p><h2>오션스 한 바퀴</h2></div>
+      <label>조회 월<select data-challenge-month>${options(history.map(({month})=>[
+        month,month.replace('-', '년 ')+'월'
+      ]),selected.month)}</select></label>
+    </div>
+    <div class="heading monthly-combo-progress">
+      <strong>${completed===checks.length?'도전 완료':`${completed} / ${checks.length}개 조건 달성`}</strong>
+      <progress aria-label="오션스 한 바퀴 달성 조건" value="${completed}" max="${checks.length}"></progress>
+    </div>
+    <ul>${checks.map(([label,value,goal,unit])=>`<li data-completed="${value>=goal}">
+      <span aria-hidden="true">${value>=goal?'✓':'○'}</span><strong>${label}</strong>
+      <span>${value>=goal?'달성 · ':''}${format(value)} / ${goal}${unit}</span>
+    </li>`).join('')}</ul>
+    <p class="small">주간랭킹은 집계가 끝난 날의 월로, 별은 한국 시간 지급일의 월로 계산해요.</p>
+  </section>`;
+}
+
 function achievementListPage(){
   const {achieved}=achievementStanding();
   const filter=(value,goals)=>recordsFilter==='all' ||
@@ -140,6 +171,7 @@ function achievementListPage(){
   }).join('');
   const hidden=hiddenAchievements.filter(([,key])=>achievementValue(key)>0);
   return `<div class="page-title"><h1>내 업적</h1><p><strong>${achieved}</strong> / ${achievementTotal}개 달성</p></div>
+    ${monthlyComboPage()}
     ${recordControls([['all','전체'],['earned','달성'],['pending','진행 중']],recordsFilter,'record-filter','업적 필터')}
     ${groups || '<p class="empty-state">해당하는 상시 업적이 없어요.</p>'}
     ${recordsFilter!=='pending' && hidden.length?`<section class="panel"><h2>히든 업적</h2>
