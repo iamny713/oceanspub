@@ -158,24 +158,51 @@ function monthlyComboPage(){
   </section>`;
 }
 
+function achievementStageCard({title,value,unit,goals,earned}){
+  const next=goals[earned];
+  return `<article class="achievement-item">
+    <div class="heading"><h3>${title}</h3><span class="achievement-count">${earned} / ${goals.length}개 달성</span></div>
+    <p class="achievement-next">현재 <strong>${format(value)}${unit}</strong> · ${next===undefined
+      ?'모든 단계 달성':`다음 목표 <strong>${format(next)}${unit}</strong>`}</p>
+    <ul class="achievement-stages" aria-label="${title} 단계">${goals.map((goal,index)=>`<li data-stage="${index<earned?'earned':index===earned?'next':'locked'}">
+      <span aria-hidden="true">${index<earned?'✓':index===earned?'◉':'○'}</span>
+      ${format(goal)}${unit}<span class="achievement-stage-status"> · ${index<earned?'달성':index===earned?'다음':'미달성'}</span>
+    </li>`).join('')}</ul>
+  </article>`;
+}
+
 function achievementListPage(){
   const {achieved}=achievementStanding();
-  const filter=(value,goals)=>recordsFilter==='all' ||
-    (recordsFilter==='earned'?value>=goals[0]:value<goals.at(-1));
+  const filter=item=>recordsFilter==='all' ||
+    (recordsFilter==='earned'?item.earned>0:item.earned<item.goals.length);
   const groups=achievementGroups.map(([name,items])=>{
-    const cards=items.map(([title,key,unit,goals])=>{
+    const stages=items.map(([title,key,unit,goals])=>{
       const value=achievementValue(key);
-      return filter(value,goals)?achievementCard(title,value,unit,goals):'';
-    }).join('');
-    return cards?`<section class="panel"><h2>${name}</h2>${cards}</section>`:'';
+      return {title,value,unit,goals,earned:goals.filter(goal=>value>=goal).length};
+    });
+    const total=stages.reduce((count,item)=>count+item.goals.length,0);
+    const earned=stages.reduce((count,item)=>count+item.earned,0);
+    const cards=stages.filter(filter).map(achievementStageCard).join('');
+    return cards?`<section class="panel achievement-group">
+      <div class="heading"><h2>${name}</h2><strong>${earned} / ${total}개 달성</strong></div>
+      <progress aria-label="${name} 달성도" value="${earned}" max="${total}"></progress>${cards}
+    </section>`:'';
   }).join('');
   const hidden=hiddenAchievements.filter(([,key])=>achievementValue(key)>0);
-  return `<div class="page-title"><h1>내 업적</h1><p><strong>${achieved}</strong> / ${achievementTotal}개 달성</p></div>
-    ${monthlyComboPage()}
-    ${recordControls([['all','전체'],['earned','달성'],['pending','진행 중']],recordsFilter,'record-filter','업적 필터')}
-    ${groups || '<p class="empty-state">해당하는 상시 업적이 없어요.</p>'}
-    ${recordsFilter!=='pending' && hidden.length?`<section class="panel"><h2>히든 업적</h2>
+  const hiddenVisible=recordsFilter!=='pending' && hidden.length;
+  return `<section class="panel achievement-overview">
+      <h1>내 업적</h1>
+      <p><strong>${achieved}</strong> / ${achievementTotal}개 달성</p>
+      <progress aria-label="전체 업적 달성도" value="${achieved}" max="${achievementTotal}"></progress>
+      <p class="small">목표 단계 하나를 달성할 때마다 업적 1개가 추가돼요.</p>
+    </section>
+    ${recordControls([['all','전체'],['earned','달성 단계 있음'],['pending','남은 단계 있음']],recordsFilter,'record-filter','업적 필터')}
+    ${groups || hiddenVisible?'':'<p class="empty-state">해당하는 상시 업적이 없어요.</p>'}
+    ${groups}
+    ${hiddenVisible?`<section class="panel achievement-group"><div class="heading"><h2>히든 업적</h2>
+      <strong>${hidden.length} / ${hiddenAchievements.length}개 달성</strong></div>
       ${hidden.map(([title,,condition])=>`<article class="achievement-item"><h3>${title}</h3><p>${condition}</p></article>`).join('')}</section>`:''}
+    ${monthlyComboPage()}
     <section class="panel"><h2>이번 달 도전</h2><p class="small">월간 도전은 업적등급 집계에서 제외돼요.</p>
     ${monthlyChallenges.map(([name,key,unit,goal])=>achievementCard(name,key?achievementValue(key):
       Number(achievementValue('monthBingoLines')>0)+Number(achievementValue('monthMissionTiles')>0),unit,[goal])).join('')}</section>`;

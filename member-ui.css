@@ -209,3 +209,17 @@ body[data-view="member"] .table th { color: var(--muted); }
 }
 .monthly-combo li > :last-child { white-space: nowrap; color: var(--muted); font-size: .85rem; }
 .monthly-combo li[data-completed="true"] > :is(:first-child,:last-child) { color: var(--accent-deep); font-weight: 750; }
+
+.achievement-overview { background: var(--accent-wash); border-color: #ddc89d; }
+.achievement-overview h1 { margin-bottom: 8px; }
+.achievement-overview p strong { font-size: 2.1rem; color: var(--accent-deep); line-height: 1; }
+.achievement-overview progress,.achievement-group > progress { width: 100%; margin-block: 6px; accent-color: var(--accent); }
+.achievement-group > .heading { align-items: baseline; }
+.achievement-group > .heading h2 { margin: 0; }
+.achievement-group > .heading strong,.achievement-count { color: var(--accent-deep); white-space: nowrap; }
+.achievement-count { font-weight: 750; font-size: .86rem; }
+.achievement-next { color: var(--muted); font-size: .9rem; margin-top: 4px; }
+.achievement-stages { display: flex; flex-wrap: wrap; gap: 5px; padding: 0; margin: 8px 0 0; list-style: none; }
+.achievement-stages li { border: 1px solid var(--line); padding: 2px 7px; border-radius: 7px; color: var(--muted); font-size: .82rem; }
+.achievement-stages li[data-stage="earned"] { background: var(--accent-wash); color: var(--accent-deep); }
+.achievement-stages li[data-stage="next"] { border-color: var(--accent); color: var(--accent-deep); font-weight: 750; }
