@@ -6,7 +6,7 @@ let memberTab='points';
 let activityReport=null;
 const memberTabs=[
   ['points','내 포인트','P'],['games','게임 현황','♠'],['bingo','월간 빙고','▦'],
-  ['stars','별 미션','★'],['missions','월간 미션','✓'],['ranking','주간랭킹','↗']
+  ['stars','별 미션','★'],['missions','월간 미션','✓'],['ranking','주간랭킹','↗'],['records','내 기록','◆']
 ];
 
 function memberLedger(id){
@@ -33,6 +33,7 @@ function memberPage(){
   return `
     <section class="panel hero member-wallet"><h1>${escapeHtml(memberName(id))}님의 포인트</h1>
       <p class="balance-label">전 지점 공통 잔액</p><div class="balance">${points(balance(id))}</div>
+      ${memberWalletAchievement()}
     </section>
     ${memberNavigation()}
     <div class="stats">${stat('종료 게임',(data.members[0].matches ?? results.length)+'회')}${stat('우승',(data.members[0].wins ?? wins)+'회')}${stat('순위 점수',(data.members[0].score ?? score)+'점')}</div>
@@ -80,6 +81,7 @@ function memberRankList(rows,names,value,empty){
 
 function memberActivity(){
   if(memberTab==='points') return memberPage();
+  if(memberTab==='records') return memberRecordsPage();
   const label=memberTabs.find(([key])=>key===memberTab)[1];
   if(!activityReport) return `<h1>${label}</h1><p class="empty-state">운영 DB에 30번 업데이트가 적용되면 볼 수 있어요.</p>`;
   const view=activityReport;
@@ -125,15 +127,18 @@ function memberActivity(){
 async function loadMemberActivity(tab,day=null){
   const sessionId=supabaseBackend.sessionId();
   let report=null;
+  let records;
   if(tab!=='points'){
     try{
-      report=await supabaseBackend.rpc('oceans_member_activity',{p_view:tab,p_day:day});
+      if(tab==='records') records=await readMemberRecords();
+      else report=await supabaseBackend.rpc('oceans_member_activity',{p_view:tab,p_day:day});
     }catch(error){
       if(error.code!=='PGRST202') throw error;
     }
   }
   if(!sessionId || sessionId!==supabaseBackend.sessionId()) throw new Error('다시 로그인해 주세요.');
   memberTab=tab;
+  if(tab==='records') memberRecords=records;
   activityReport=report;
   message='';
   render();
@@ -186,9 +191,14 @@ async function showMember(snapshot){
   const activeSession=supabaseBackend.sessionId();
   const id=snapshot.members[0]?.id;
   if(!id) throw new Error('등록된 회원을 찾을 수 없습니다.');
-  snapshot.ledger=await supabaseBackend.rpc('oceans_ledger',{p_member:id});
+  const [ledger,records]=await Promise.all([
+    supabaseBackend.rpc('oceans_ledger',{p_member:id}),
+    readMemberRecords().catch(()=>null)
+  ]);
+  snapshot.ledger=ledger;
   if(!activeSession || activeSession!==supabaseBackend.sessionId()) throw new Error('다시 로그인해 주세요.');
   data=snapshot;
+  memberRecords=records;
   memberId=id;
   message='';
   render();
@@ -200,6 +210,10 @@ function resetMember(){
   ledgerKind='';
   memberTab='points';
   activityReport=null;
+  memberRecords=null;
+  recordsView='grade';
+  recordsPeriod='month';
+  recordsFilter='all';
   message='';
   render();
 }
@@ -235,6 +249,20 @@ app.addEventListener('submit',event=>{
 
 app.addEventListener('click',event=>{
   if(remotePending) return;
+  const recordControl=event.target.closest('[data-record-view],[data-record-filter],[data-record-period]');
+  if(memberId && recordControl){
+    const {recordView,recordFilter,recordPeriod}=recordControl.dataset;
+    if(recordView) recordsView=recordView;
+    if(recordFilter) recordsFilter=recordFilter;
+    if(recordPeriod) recordsPeriod=recordPeriod;
+    memberTab='records';
+    message='';
+    render();
+    const selector=recordView?`[data-record-view="${recordView}"]`:
+      recordFilter?`[data-record-filter="${recordFilter}"]`:`[data-record-period="${recordPeriod}"]`;
+    app.querySelector(selector)?.focus({preventScroll:true});
+    return;
+  }
   const menu=event.target.closest('[data-member-tab]');
   if(memberId && menu){
     const tab=menu.dataset.memberTab;

@@ -394,11 +394,18 @@ function updateEntryCharge(form,reset=false){
     ?`무료 ${entryKinds[kind]} 등록`:'등록하고 포인트 차감';
 }
 
+const gameCategoryOptions=[
+  ['daily','데일리'],['ranked','랭크'],['deep','딥랭크'],['tournament','오션스 대회'],['mtt','MTT'],['other','기타']
+];
+
 function templatePage(){
   return `<h1>게임 종류</h1><div class="grid">
     <section class="panel"><h2>게임 템플릿 등록</h2>
       <form class="stack" data-form="template">
         <label>게임 이름<input name="name" maxlength="30" required></label>
+        ${data.gameCategories?`<label>게임 구분<select name="category" required>${options([
+          ['','게임 구분 선택'],...gameCategoryOptions
+        ],'')}</select></label><p class="small">같은 구분의 게임은 회원 통계와 업적에 합산돼요.</p>`:''}
         <label>바이인 P<input name="buyIn" type="number" min="0" step="1" required></label>
         ${data.entryManagement?entryLimitField():''}
         <div id="rules" class="stack">${ruleRow(1)}${ruleRow(2)}</div>
@@ -410,6 +417,11 @@ function templatePage(){
     <section class="panel"><h2>등록된 게임 종류</h2>
       ${data.templates.map(template=>`<div class="heading"><h3>${escapeHtml(template.name)} · 바이인 ${points(template.buyIn)}${data.entryManagement?` · 최대 엔트리 ${entryLimitLabel(template.entryLimit)}`:''}</h3>
         <button type="button" class="danger" data-action="archive-template" data-template="${escapeHtml(template.id)}">종류 삭제</button></div>
+        ${data.gameCategories?`<form class="row" data-form="template-category">
+          <input type="hidden" name="template" value="${escapeHtml(template.id)}">
+          <label>게임 구분<select name="category">${options(gameCategoryOptions,template.category)}</select></label>
+          <button type="submit">구분 저장</button>
+        </form>`:''}
         ${table(['순위','점수','프라이즈'],template.rules.map((rule,index)=>[
           `${index+1}위`,format(rule.score),rule.prize===null?'미설정 (기본 0P)':points(rule.prize)
         ]),'등록된 순위가 없습니다.')}`).join('') || '<p class="small">등록된 게임 종류가 없습니다.</p>'}
@@ -849,6 +861,15 @@ async function remoteSubmit(mode,values){
   if(!session) return;
   let nextMember=selectedMember;
   let status='게임 변경 사항을 저장했습니다.';
+  if(mode==='template-category'){
+    const template=data.templates.find(item=>item.id===get('template'));
+    if(!template || template.category===get('category')) return;
+    await supabaseBackend.rpc('oceans_set_template_category',{p_template:template.id,p_category:get('category')});
+    template.category=get('category');
+    message='게임 구분을 저장했습니다. 새로 열리는 게임부터 적용돼요.';
+    render();
+    return;
+  }
   if(mode==='issue-account'){
     const account={role:get('role'),name:get('name')};
     if(account.role!=='member') Object.assign(account,{password:get('password'),displayName:get('displayName').trim()});
@@ -900,7 +921,10 @@ async function remoteSubmit(mode,values){
       await retryableRpc('oceans_open_game',open);
     }else if(data.entryManagement && mode==='template'){
       delete payload.p_action;
-      await supabaseBackend.rpc('oceans_register_template',{...payload,p_entry_limit:entryLimit===''?null:Number(entryLimit)});
+      await supabaseBackend.rpc('oceans_register_template',{
+        ...payload,p_entry_limit:entryLimit===''?null:Number(entryLimit),
+        ...(data.gameCategories?{p_category:get('category')}:{})
+      });
     }else if(mode==='open') await retryableRpc('oceans_game_command',payload);
     else await supabaseBackend.rpc('oceans_game_command',payload);
     if(data.editableResults && ['out','undo_out'].includes(mode)){

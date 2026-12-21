@@ -156,3 +156,44 @@ body[data-view="member"] .member-activity-menu button:not([aria-current="page"])
 body[data-view="member"] .empty-state,
 body[data-view="member"] .table th { background: #f4f0e8; }
 body[data-view="member"] .table th { color: var(--muted); }
+
+.member-wallet .member-wallet-achievement {
+  display: grid; width: 100%; grid-template-columns: 60px minmax(0, 1fr) auto; align-items: center;
+  gap: 10px; margin-top: 18px; padding: 10px 0 0; border: 0; border-top: 1px solid #776346;
+  border-radius: 0; background: transparent; color: #fffdfa; text-align: left;
+}
+.member-wallet-achievement small { display: block; color: #eadfcf; }
+.achievement-emblem { width: 60px; height: auto; object-fit: contain; }
+.achievement-grade {
+  text-align: center; color: #fffdfa; border: 0;
+  background: radial-gradient(ellipse at 95% 0%,#4a3b29,transparent 60%),#171614;
+}
+.achievement-grade .achievement-emblem { width: min(175px,45%); }
+.achievement-grade h1 { color: #f8e3b9; }
+.achievement-grade progress { width: min(100%, 320px); margin-block: 10px; accent-color: #d8b674; }
+.achievement-ladder,.record-recent { list-style: none; padding: 0; margin: 0; }
+.achievement-ladder li,.record-recent li {
+  display: flex; align-items: center; gap: 12px; padding: 8px; border-bottom: 1px solid var(--line);
+}
+.achievement-ladder li[aria-current] { background: var(--accent-wash); border-radius: 9px; }
+.achievement-ladder li > :last-child,.record-recent li > :last-child { margin-inline-start: auto; }
+.achievement-ladder .achievement-emblem { width: 42px; }
+.record-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.record-controls button { flex: 1; white-space: nowrap; }
+.record-controls button[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent-deep); border-color: #ddc89d; }
+.achievement-item { border-top: 1px solid var(--line); padding-block: 11px; }
+.achievement-item .heading { align-items: baseline; }
+.achievement-item .heading strong { margin-inline-start: auto; color: var(--accent-deep); white-space: nowrap; }
+.achievement-item progress { width: 100%; accent-color: var(--accent); }
+.record-stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.record-stats small { display: block; color: var(--muted); }
+.record-note { margin: 0 0 16px; }
+.record-recent li { justify-content: space-between; }
+.record-recent li > strong { white-space: nowrap; }
+.record-recent time { display: block; }
+.achievement-emblem { border-radius: 8px; }
+.member-activity-menu button[data-member-tab="records"]:last-child { grid-column: 1 / -1; }
+@media (min-width: 820px) {
+  .member-activity-menu { grid-template-columns: repeat(7,minmax(0,1fr)); }
+  .member-activity-menu button[data-member-tab="records"]:last-child { grid-column: auto; }
+}
