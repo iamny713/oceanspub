@@ -198,18 +198,6 @@ body[data-view="member"] .table th { color: var(--muted); }
   .member-activity-menu button[data-member-tab="records"]:last-child { grid-column: auto; }
 }
 
-.monthly-combo { background: var(--paper); border-color: #ddc89d; }
-.monthly-combo h2 { margin: 2px 0 0; }
-.monthly-combo-progress { margin-block: 14px; color: var(--accent-deep); }
-.monthly-combo-progress progress { flex: 1; min-width: 75px; accent-color: var(--accent); }
-.monthly-combo ul { list-style: none; margin: 0 0 12px; padding: 0; }
-.monthly-combo li {
-  display: grid; grid-template-columns: 20px minmax(0,1fr) auto; align-items: center;
-  gap: 8px; padding: 9px 0; border-top: 1px solid var(--line);
-}
-.monthly-combo li > :last-child { white-space: nowrap; color: var(--muted); font-size: .85rem; }
-.monthly-combo li[data-completed="true"] > :is(:first-child,:last-child) { color: var(--accent-deep); font-weight: 750; }
-
 .achievement-overview { background: var(--accent-wash); border-color: #ddc89d; }
 .achievement-overview h1 { margin-bottom: 8px; }
 .achievement-overview p strong { font-size: 2.1rem; color: var(--accent-deep); line-height: 1; }
