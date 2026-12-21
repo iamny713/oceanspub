@@ -12,14 +12,14 @@ const achievementGrades=[
 
 const achievementGroups=[
   ['방문과 참가',[
-    ['참가한 경기','played','경기',[1,10,30,50,100,200]],
-    ['출석일수','visits','일',[3,5,10,20,50,100]],
-    ['통산 우승','wins','승',[1,5,10,20,30,50,70,100]],
+    ['참가한 경기','played','경기',[1,10,30,50,100,200,300,500,750,1000]],
+    ['출석일수','visits','일',[3,5,10,20,50,100,200,300,400,500]],
+    ['통산 우승','wins','승',[1,5,10,20,30,50,70,100,150]],
     ['통산 머니인','cashes','회',[1,10,30,50,100,150,200,300]]
   ]],
   ['게임 종류별 기록',[
     ['데일리 누적 우승','types.daily.wins','승',[1,3,5,10,15,25,35,50,75,100]],
-    ['딥랭크 누적 우승','types.deep.wins','승',[1,3,5,10,15,25,35,50,75,100]],
+    ['딥랭크 누적 우승','types.deep.wins','승',[1,3,5,10,15,25,35,50]],
     ['MTT 9위 이내','types.mtt.final','회',[1,5]],
     ['MTT 3위 이내','types.mtt.top3','회',[1,3,10]],
     ['MTT 우승','types.mtt.wins','승',[1,3,5]],
@@ -46,11 +46,12 @@ const achievementGroups=[
   ]]
 ];
 const hiddenAchievements=[
-  ['첫날부터 우승','firstWin','처음 참가한 게임 종류에서 바로 우승'],
+  ['노리바인 대회 우승','noRebuyTournamentWin','첫 바이인만으로 오션스 대회 우승'],
+  ['일주일 개근','consecutiveVisits','7일 연속 출석',7],
+  ['보름 개근','consecutiveVisits','15일 연속 출석',15],
   ['세 번째엔 우승','thirdTime','같은 종류에서 두 경기 연속 준우승 후 우승'],
   ['다시 돌아온 우승자','comeback','리엔트리한 경기에서 우승'],
   ['준우승 다음은 우승','winAfterSecond','같은 영업일에 준우승 직후 우승'],
-  ['전 종목 우승','threeCrown','데일리·랭크·딥랭크에서 각각 우승'],
   ['종목을 가리지 않아요','winningVariety','서로 다른 게임 종류 네 가지에서 우승'],
   ['완벽한 하루','perfectDay','하루 3경기 이상 참가해서 전승'],
   ['오션스 올클리어','fullClear','같은 달에 올빙고와 월간 미션 6개를 모두 달성'],
@@ -63,10 +64,14 @@ function achievementValue(key){
   return Number(key.split('.').reduce((node,part)=>node?.[part],memberRecords.metrics) ?? 0);
 }
 
+function earnedHiddenAchievements(){
+  return hiddenAchievements.filter(([,key,,goal=1])=>achievementValue(key)>=goal);
+}
+
 function achievementStanding(){
   const fixedAchieved=achievementGroups.reduce((sum,[,items])=>sum+items.reduce((count,[,key,,goals])=>
     count+goals.filter(goal=>achievementValue(key)>=goal).length,0),0) +
-    hiddenAchievements.filter(([,key])=>achievementValue(key)>0).length;
+    earnedHiddenAchievements().length;
   const fullBingos=achievementValue('fullBingo');
   const achieved=fixedAchieved+fullBingos;
   const index=achievementGrades.findLastIndex(([,goal])=>goal<=achieved);
@@ -140,8 +145,8 @@ function achievementListPage(){
       <progress aria-label="${name} 달성도" value="${earned}" max="${total}"></progress>${cards}
     </section>`:'';
   }).join('');
-  const hidden=hiddenAchievements.filter(([,key])=>achievementValue(key)>0);
-  const hiddenVisible=recordsFilter!=='pending' && hidden.length;
+  const hidden=earnedHiddenAchievements();
+  const hiddenVisible=recordsFilter!=='pending' && hidden.length>0;
   return `<section class="panel achievement-overview">
       <h1>내 업적</h1>
       <p><strong>${format(achieved)}</strong>개 달성</p>
