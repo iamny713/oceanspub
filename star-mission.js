@@ -52,7 +52,10 @@ async function run(operation){
   try{await operation();}
   catch(error){
     if(!supabaseBackend.hasSession() || error.code==='42501') endSession();
-    else feedback(error.code==='PGRST202'?'별 미션을 사용하려면 Supabase에 28번 SQL을 적용해 주세요.':error.message,true);
+    else {
+      if(display && !content.hidden) content.closest('[data-tv-board]').dataset.tvDelayed='';
+      feedback(error.code==='PGRST202'?'별 미션을 사용하려면 Supabase에 28번 SQL을 적용해 주세요.':error.message,true);
+    }
   }finally{
     busy=false;
     content.removeAttribute('aria-busy');
@@ -115,14 +118,36 @@ function renderRanking(){
     ranking.replaceChildren(list);
     return;
   }
-  ranking.replaceChildren(makeTable(['순위','회원','누적 별','보상 가능 별','보상'],rows.map(row=>{
-    const button=node('button','20P 지급',row.available>=20?'primary':'');
-    button.type='button';
-    button.disabled=row.available<20;
-    button.setAttribute('aria-label',`${row.nickname} 별 보상 20P 지급`);
-    button.addEventListener('click',()=>void redeem(row));
-    return [`${row.rank}위`,row.nickname,`${format.format(row.total)}개`,`${format.format(row.available)}개`,button];
-  })));
+  function rewardTable(items){
+    return makeTable(['순위','회원','누적 별','보상 가능 별','보상'],items.map(row=>{
+      const rounds=Math.floor(row.available/20);
+      const button=node('button','20P 지급',rounds?'primary':'');
+      button.type='button';
+      button.disabled=!rounds;
+      button.setAttribute('aria-label',`${row.nickname} 별 보상 20P 지급`);
+      button.addEventListener('click',()=>void redeem([row]));
+      return [`${row.rank}위`,row.nickname,`${format.format(row.total)}개`,`${format.format(row.available)}개`,
+        rounds?button:row.total>row.available?'지급 이력 있음':'달성 전'];
+    }));
+  }
+  const payable=rows.filter(row=>row.available>=20);
+  const others=rows.filter(row=>row.available<20);
+  ranking.replaceChildren(node('h3',`지급 대기 ${payable.length}명`),
+    payable.length?rewardTable(payable):node('p','지급 대기 중인 보상이 없어요.','small'));
+  if(payable.length>1){
+    const batch=node('button',`${payable.length}명에게 20P씩 지급`);
+    batch.type='button';
+    batch.addEventListener('click',()=>void redeem(payable));
+    ranking.children[0].after(batch);
+  }
+  const history=others.filter(row=>row.total>row.available);
+  const waiting=others.filter(row=>row.total===row.available);
+  for(const [label,items] of [['지급 이력 있음',history],['달성 전',waiting]]){
+    if(!items.length) continue;
+    const detail=node('details');
+    detail.append(node('summary',`${label} ${items.length}명`),rewardTable(items));
+    ranking.append(detail);
+  }
 }
 
 function renderHistory(report){
@@ -160,6 +185,11 @@ async function refresh(reset=false){
     renderHistory(history);
   }
   content.hidden=false;
+  if(display){
+    const tvBoard=content.closest('[data-tv-board]');
+    delete tvBoard.dataset.tvDelayed;
+    tvBoard.dataset.tvUpdatedAt=new Date().toISOString();
+  }
   feedback('');
 }
 
@@ -173,14 +203,26 @@ async function changeHistory(target){
   });
 }
 
-async function redeem(row){
-  if(busy || !window.confirm(`${row.nickname} 님의 별 20개로 20P를 지급할까요?`)) return;
+async function redeem(items){
+  if(busy || !window.confirm(`${items.length}명에게 총 ${items.length*20}P를 지급할까요?\n${items.map(item=>item.nickname).join(', ')}`)) return;
   await run(async()=>{
-    const points=await write('oceans_redeem_stars',{p_member:row.memberId,p_used:row.total-row.available});
-    changes?.postMessage('updated');
+    const sessionId=supabaseBackend.sessionId();
+    let completed=0;
+    let errorMessage='';
+    try{
+      for(const row of items){
+        if(sessionId!==supabaseBackend.sessionId()) return endSession();
+        await write('oceans_redeem_stars',{p_member:row.memberId,p_used:row.total-row.available});
+        completed++;
+      }
+    }catch(error){
+      errorMessage=error.message;
+    }
+    if(completed) changes?.postMessage('updated');
+    if(sessionId!==supabaseBackend.sessionId()) return endSession();
     try{await refresh(true);}
-    catch(error){feedback(`${row.nickname} 님에게 ${points}P를 지급했어요. 목록을 새로고침해 주세요.`,true);return;}
-    if(supabaseBackend.hasSession()) feedback(`${row.nickname} 님에게 ${points}P를 지급했어요.`);
+    catch{errorMessage+=' 목록을 새로고침해 주세요.';}
+    feedback(`${completed}/${items.length}명에게 별 보상을 지급했어요.${errorMessage?' '+errorMessage:''}`,Boolean(errorMessage));
   });
 }
 

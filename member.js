@@ -9,10 +9,10 @@ const memberTabs=[
   ['stars','별 미션','★'],['missions','월간 미션','✓'],['ranking','주간랭킹','↗'],['records','내 기록','◆']
 ];
 
-function memberLedger(id){
-  const rows=data.ledger.filter(item=>item.member===id && (!ledgerKind || item.kind===ledgerKind)).slice().reverse();
+function memberLedger(id,limit){
+  const rows=data.ledger.filter(item=>item.member===id && (limit || !ledgerKind || item.kind===ledgerKind)).slice().reverse();
   if(!rows.length) return '<p class="empty-state">해당하는 포인트 이력이 없습니다.</p>';
-  return `<ul class="member-ledger">${rows.map(item=>`<li>
+  return `<ul class="member-ledger">${rows.slice(0,limit).map(item=>`<li>
     <div class="member-ledger-context">
       <span class="badge" data-kind="${escapeHtml(item.kind)}">${escapeHtml(item.kind)}</span>
       <strong>${escapeHtml(item.reason)}</strong>
@@ -38,9 +38,12 @@ function memberPage(){
     </section>
     ${memberNavigation()}
     <div class="stats">${stat('종료 게임',(data.members[0].matches ?? results.length)+'회')}${stat('우승',(data.members[0].wins ?? wins)+'회')}${stat('순위 점수',(data.members[0].score ?? score)+'점')}</div>
-    <section class="panel" id="point-history"><div class="heading"><h2>포인트 이력</h2>${ledgerFilter()}</div>${memberLedger(id)}</section>
-    ${data.premiumTickets?`<section class="panel"><h2>프리미엄 티켓 내역</h2>${ticketHistory(data.tickets ?? [])}</section>`:''}
-    <section class="panel" id="game-results"><h2>내 게임 성적</h2>${gameResults(id)}</section>`;
+    <section class="panel" id="point-history"><h2>최근 포인트 이력</h2>${memberLedger(id,3)}
+      ${data.ledger.filter(item=>item.member===id).length>3?`<details id="full-point-history" ${ledgerKind?'open':''}>
+        <summary>전체 포인트 이력 보기</summary>${ledgerFilter()}${memberLedger(id)}
+      </details>`:''}</section>
+    ${data.premiumTickets?`<details class="panel"><summary>프리미엄 티켓 내역</summary>${ticketHistory(data.tickets ?? [])}</details>`:''}
+    <details class="panel" id="game-results"><summary>내 게임 성적</summary>${gameResults(id)}</details>`;
 }
 
 function memberNavigation(){
@@ -65,7 +68,7 @@ function activityGameCard(game,closed){
         <div><dt>엔트리</dt><dd>${format(game.entriesUsed)}${game.entryLimit==null?'':` / ${format(game.entryLimit)}`}</dd></div>
         <div><dt>남은 인원</dt><dd>${format(game.remainingPlayers)}명</dd></div>
       </dl>
-      ${Array.isArray(game.participants)?`<details open>
+      ${Array.isArray(game.participants)?`<details>
         <summary>참가 회원 ${format(game.participants.length)}명</summary>
         ${table(['닉네임','현재 상태'],game.participants.map(player=>[
           escapeHtml(player.nickname),player.rank==null?'<span class="member-player-status">참가 중</span>':`<span class="member-player-status is-ranked">${player.rank}위</span>`
@@ -85,7 +88,7 @@ function memberActivity(){
   if(memberTab==='points') return memberPage();
   if(memberTab==='records') return memberRecordsPage();
   const label=memberTabs.find(([key])=>key===memberTab)[1];
-  if(!activityReport) return `<h1>${label}</h1><p class="empty-state">운영 DB에 30번 업데이트가 적용되면 볼 수 있어요.</p>`;
+  if(!activityReport) return `<h1>${label}</h1><p class="empty-state">지금은 정보를 불러올 수 없어요.</p><button type="button" data-action="refresh">다시 시도</button>`;
   const view=activityReport;
   if(memberTab==='games'){
     return `<div class="page-title heading"><div><h1>게임 현황</h1>
@@ -276,6 +279,9 @@ app.addEventListener('click',event=>{
       app.querySelector(`[data-member-tab="${tab}"]`)?.focus({preventScroll:true});
     });
   }
+  if(memberId && event.target.closest('[data-action="refresh"]')){
+    return runRemote(()=>loadMemberActivity(memberTab));
+  }
   if(!event.target.closest('[data-action="logout"]')) return;
   supabaseBackend.logout();
   resetMember();
@@ -300,6 +306,8 @@ app.addEventListener('change',event=>{
   if(!event.target.matches('[data-ledger-filter]')) return;
   ledgerKind=event.target.value;
   render();
+  const history=app.querySelector('#full-point-history');
+  if(history) history.open=true;
   app.querySelector('[data-ledger-filter]')?.focus();
 });
 

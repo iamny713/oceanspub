@@ -7,12 +7,29 @@ let entryMembers=[];
 const entryRequests=new Map();
 const entryKinds={buy:'바인',rebuy:'리바인',reentry:'리엔트리'};
 
+let playerFilterGame=null;
+let playerQuery='';
+let onlyUnranked=false;
+
+function filterDealerPlayers(){
+  const search=app.querySelector('[data-dealer-player-search]');
+  if(!search) return;
+  const query=playerQuery.trim().normalize('NFC').toLowerCase();
+  let visible=0;
+  for(const row of app.querySelectorAll('.dealer-players li')){
+    row.hidden=(onlyUnranked && row.dataset.unranked==='false') ||
+      !row.dataset.nickname.normalize('NFC').toLowerCase().includes(query);
+    if(!row.hidden) visible++;
+  }
+  app.querySelector('[data-dealer-empty-filter]').hidden=visible>0;
+}
+
 function gameLabel(game){
   return gameTitle({...game,no:game.id});
 }
 
 function playerRows(game){
-  return game.players.map(player=>`<li>
+  return game.players.map(player=>`<li data-nickname="${escapeHtml(player.nickname)}" data-unranked="${player.rank===null || player.prize===null}">
     <div><strong>${escapeHtml(player.nickname)}</strong>
       <span class="dealer-result">${player.rank===null?'순위 미입력':`${player.rank}위 · ${resultPrizeLabel(player)}`}</span>
       ${player.entries?`<div class="dealer-entry-counts">${Object.entries(entryKinds).map(([kind,label])=>
@@ -32,6 +49,11 @@ function renderDealer(keepDialog=false){
   }
   renderBranchPicker(header.querySelector('[data-branch-picker]'),branches);
   const game=snapshot.games[0];
+  if(playerFilterGame!==game?.id){
+    playerFilterGame=game?.id;
+    playerQuery='';
+    onlyUnranked=false;
+  }
   const otherBranch=branches.find(item=>item.slug===snapshot.activeBranch && item.slug!==supabaseBackend.branch);
   const ready=Boolean(game?.players.length && game.players.every(player=>player.rank!==null && player.prize!==null));
   const content=status+`<div class="dealer-heading"><div><h1>내 게임</h1><p>${escapeHtml(snapshot.dealerName ?? '딜러')}</p></div>
@@ -43,10 +65,13 @@ function renderDealer(keepDialog=false){
         <button type="button" class="primary" data-dealer="entry">바이인 등록</button>
       </div>`:''}
       <div class="dealer-participants"><h2>참가자</h2><span>입력 완료 ${game.players.filter(player=>player.rank!==null).length} / ${game.players.length}명</span></div>
-      ${game.players.length?`<ul class="dealer-players">${playerRows(game)}</ul>`:'<p class="empty-state">바이인을 등록하면 참가자가 여기에 표시됩니다.</p>'}
+      ${game.players.length?`<div class="row"><label>참가자 검색<input type="search" data-dealer-player-search value="${escapeHtml(playerQuery)}" placeholder="닉네임"></label>
+        <label><input type="checkbox" class="compact-checkbox" data-dealer-only-unranked ${onlyUnranked?'checked':''}> 미입력만 보기</label></div>
+        <ul class="dealer-players">${playerRows(game)}</ul>
+        <p class="small" data-dealer-empty-filter hidden>조건에 맞는 참가자가 없습니다.</p>`:'<p class="empty-state">바이인을 등록하면 참가자가 여기에 표시됩니다.</p>'}
       <div class="dealer-handoff">
         <p>${ready?'결과를 관리자에게 전달합니다.':'모든 참가자의 순위와 프라이즈를 입력하면 완료할 수 있습니다.'}</p>
-        <button type="button" class="primary" data-dealer="complete" ${ready?'':'disabled'}>입력 완료</button>
+        <button type="button" class="primary" data-dealer="complete" ${ready?'':'disabled'}>관리자에게 전달</button>
       </div>`:
       otherBranch?`<p>담당 게임이 ${escapeHtml(otherBranch.name)}에서 진행 중입니다.</p>
         <a href="${escapeHtml(branchUrl(location.href,otherBranch.slug))}">담당 게임 보기</a>`:
@@ -58,6 +83,7 @@ function renderDealer(keepDialog=false){
     app.innerHTML=`<div data-dealer-content>${content}</div>
       <dialog class="dealer-dialog" aria-labelledby="dealer-dialog-title"></dialog>`;
   }
+  filterDealerPlayers();
 }
 
 async function connectDealer(load){
@@ -218,9 +244,18 @@ document.addEventListener('click',event=>{
   }
 });
 
+app.addEventListener('input',event=>{
+  if(!event.target.matches('[data-dealer-player-search]')) return;
+  playerQuery=event.target.value;
+  filterDealerPlayers();
+});
+
 app.addEventListener('change',event=>{
   const field=event.target;
-  if(field.name==='kind' && field.form?.dataset.form==='entry'){
+  if(field.matches('[data-dealer-only-unranked]')){
+    onlyUnranked=field.checked;
+    filterDealerPlayers();
+  }else if(field.name==='kind' && field.form?.dataset.form==='entry'){
     renderEntryMembers(field.form);
   }else if(field.name==='template' && field.form?.dataset.form==='new-game'){
     field.form.elements.limit.value=snapshot.templates.find(item=>item.id===field.value).entryLimit ?? '';

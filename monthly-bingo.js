@@ -78,11 +78,13 @@ function displayRewards(){
   return panel;
 }
 
+let missionMembers=[];
+
 function renderEditor(content){
   editor.elements.highHand.value=content?.highHand ?? '';
   document.querySelector('#bingo-high-hand').hidden=missionsMode || !created;
   document.querySelector('#bingo-editor-hint').textContent=created
-    ?'미션 제목과 달성자는 자동 저장됩니다. 닉네임은 쉼표나 줄바꿈으로 구분해 주세요.'
+    ?'달성 회원을 검색해 추가할 수 있어요. 직접 입력한 닉네임은 쉼표나 줄바꿈으로 구분해 주세요.'
     :`미션 제목 ${tileCount}개를 확인하고 이번 달 ${programLabel}을 생성하세요.`;
   saveButton.textContent=created?'지금 저장':`${programLabel} 생성하기`;
   fields.replaceChildren(...Array.from({length:tileCount},(_,index)=>{
@@ -107,6 +109,28 @@ function renderEditor(content){
       const label=makeElement('label','달성자');
       label.append(names);
       cell.append(label);
+      if(missionMembers.length){
+        const picker=makeElement('select');
+        picker.dataset.searchableSelect='달성 회원 추가';
+        picker.dataset.searchPlaceholder='닉네임 검색';
+        picker.setAttribute('aria-label',`${index+1}번 달성 회원 추가`);
+        picker.append(new Option('달성 회원 검색 및 추가',''),...missionMembers.map(member=>new Option(member.name,member.id)));
+        picker.addEventListener('change',()=>{
+          const member=missionMembers.find(item=>item.id===picker.value);
+          picker.value='';
+          if(!member) return;
+          const current=names.value.split(/[,\n]+/).map(name=>name.trim()).filter(Boolean);
+          if(current.some(name=>nicknameKey(name)===nicknameKey(member.name))) return;
+          const next=[...current,member.name].join(', ');
+          if(next.length>names.maxLength){
+            setStatus('달성자 입력 한도를 초과했습니다.',true);
+            return;
+          }
+          names.value=next;
+          names.dispatchEvent(new Event('input',{bubbles:true}));
+        });
+        cell.append(picker);
+      }
     }
     return cell;
   }));
@@ -165,24 +189,38 @@ async function loadRewards(){
       const group=makeElement('section','','bingo-reward-group');
       group.append(makeElement('h3',`${label} · ${count}P`));
       const eligible=rows.filter(item=>item.reward===key);
-      if(!eligible.length) group.append(makeElement('p','아직 달성자가 없어요.','small'));
-      for(const row of eligible){
-        const line=makeElement('div','','bingo-reward-row');
-        line.append(makeElement('strong',row.nickname));
-        if(row.issuedAt){
-          line.append(makeElement('span',row.pointAmount?`${row.pointAmount}P 지급 완료`:'이전 지급 기록','bingo-issued'));
-        }else if(row.canPay===false){
-          line.append(makeElement('span','회원 닉네임 확인','small'));
+      const groups=[
+        ['지급 대기',eligible.filter(row=>!row.issuedAt && row.canPay!==false)],
+        ['닉네임 확인 필요',eligible.filter(row=>!row.issuedAt && row.canPay===false)],
+        ['지급 완료',eligible.filter(row=>row.issuedAt)]
+      ];
+      for(const [status,items] of groups){
+        if(!items.length) continue;
+        const heading=makeElement('div','','heading');
+        heading.append(makeElement('strong',`${status} ${items.length}명`));
+        group.append(heading);
+        if(status==='지급 대기' && items.length>1){
+          const batch=makeElement('button',`전체 ${items.length}명 지급`);
+          batch.type='button';
+          batch.addEventListener('click',()=>void recordRewards(items,key,count));
+          heading.append(batch);
         }
-        else{
-          const button=makeElement('button',`${count}P 지급`);
-          button.type='button';
-          button.setAttribute('aria-label',`${row.nickname} ${label} ${count}P 지급`);
-          button.addEventListener('click',()=>void recordReward(row,key,count));
-          line.append(button);
+        for(const row of items){
+          const line=makeElement('div','','bingo-reward-row');
+          line.append(makeElement('strong',row.nickname));
+          if(row.issuedAt){
+            line.append(makeElement('span',row.pointAmount?`${row.pointAmount}P 지급 완료`:'이전 지급 기록','bingo-issued'));
+          }else if(status==='지급 대기'){
+            const button=makeElement('button',`${count}P 지급`);
+            button.type='button';
+            button.setAttribute('aria-label',`${row.nickname} ${label} ${count}P 지급`);
+            button.addEventListener('click',()=>void recordRewards([row],key,count));
+            line.append(button);
+          }
+          group.append(line);
         }
-        group.append(line);
       }
+      if(!eligible.length) group.append(makeElement('p','아직 달성자가 없어요.','small'));
       return group;
     }));
   }catch(error){
@@ -190,18 +228,26 @@ async function loadRewards(){
   }
 }
 
-async function recordReward(row,key,count){
+async function recordRewards(rows,key,count){
   if(busy || Object.keys(pending).length) return;
-  if(!window.confirm(`${row.nickname} 님에게 ${count}P를 지급할까요?`)) return;
+  if(!window.confirm(`${rows.length}명 · 총 ${rows.length*count}P를 지급할까요?\n${rows.map(row=>row.nickname).join(', ')}`)) return;
   busy=true;
   monthInput.disabled=true;
   rewardPanel.inert=true;
+  const sessionId=supabaseBackend.sessionId();
+  let completed=0;
   try{
-    const paid=await supabaseBackend.rpc(programApi.pay,{p_month:month+'-01',p_key:row.key,p_reward:key});
+    for(const row of rows){
+      if(sessionId!==supabaseBackend.sessionId()) return endSession();
+      await supabaseBackend.rpc(programApi.pay,{p_month:month+'-01',p_key:row.key,p_reward:key});
+      completed++;
+    }
     await loadRewards();
-    if(supabaseBackend.hasSession()) setStatus(`${row.nickname} 님에게 ${paid}P를 지급했어요.`);
-  }catch(error){setStatus(error.code==='PGRST202'?`포인트 보상을 지급하려면 Supabase에 ${programApi.migration}번 SQL을 적용해 주세요.`:error.message,true);}
-  finally{
+    if(supabaseBackend.hasSession()) setStatus(`${completed}명에게 보상을 지급했어요.`);
+  }catch(error){
+    await loadRewards();
+    setStatus(`지급 처리 ${completed}/${rows.length}명 · ${error.message} · 지급 대기 목록을 확인해 주세요.`,true);
+  }finally{
     rewardPanel.inert=false;
     monthInput.disabled=false;
     busy=false;
@@ -210,6 +256,7 @@ async function recordReward(row,key,count){
 }
 
 function endSession(){
+  missionMembers=[];
   board.hidden=editor.hidden=rewardPanel.hidden=true;
   setStatus(`관리자 화면에 로그인한 뒤 ${programLabel} 메뉴를 다시 열어 주세요.`,true);
 }
@@ -237,8 +284,16 @@ async function loadBoard(next=month){
       document.querySelector('#bingo-back').href=branchUrl(programPage+'?month='+month);
       if(version!==displayedVersion) renderBoard(report.content);
       displayedVersion=version;
+      const tvBoard=document.querySelector('[data-tv-board]');
+      delete tvBoard.dataset.tvDelayed;
+      tvBoard.dataset.tvUpdatedAt=new Date().toISOString();
       setStatus(report.content?'':`아직 생성된 ${programLabel}이 없습니다.`);
     }else{
+      if(!missionMembers.length){
+        const snapshot=await supabaseBackend.rpc('oceans_snapshot').catch(()=>null);
+        if(sessionId!==supabaseBackend.sessionId()) return endSession();
+        missionMembers=snapshot?.members ?? [];
+      }
       created=Boolean(report.publishedAt);
       displayLink.hidden=!created;
       renderEditor(report.content);
@@ -248,6 +303,7 @@ async function loadBoard(next=month){
   }catch(error){
     if(!supabaseBackend.hasSession() || error.code==='42501') return endSession();
     setStatus(error.code==='PGRST202' && missionsMode?'월간 미션을 사용하려면 Supabase에 27번 SQL을 적용해 주세요.':error.message,true);
+    if(display) document.querySelector('[data-tv-board]').dataset.tvDelayed='';
     monthInput.value=month;
   }finally{
     monthInput.disabled=false;
@@ -298,6 +354,7 @@ monthInput.addEventListener('change',async()=>{
   void loadBoard(next);
 });
 editor.addEventListener('input',event=>{
+  if(!event.target.matches('[data-progress], [name="highHand"]')) return;
   if(!created){dirtyTitles=true;return;}
   const key=event.target.dataset.progress ?? 'highHand';
   pending[key]=event.target.value;

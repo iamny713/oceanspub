@@ -63,3 +63,15 @@
 .dealer-entry-counts span {
   padding: 2px 6px; border-radius: 6px; background: var(--accent-wash); font-size: .83rem;
 }
+
+.dealer-games .compact-checkbox {
+  width: 1.1rem;
+  min-height: 1.1rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.dealer-games label:has(.compact-checkbox) {
+  display: flex;
+  align-items: center;
+}

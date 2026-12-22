@@ -72,9 +72,13 @@ async function loadRanking(week=selectedWeek){
     report=next;
     selectedWeek=week;
     renderRanking();
+    const tvBoard=content.closest('[data-tv-board]');
+    delete tvBoard.dataset.tvDelayed;
+    tvBoard.dataset.tvUpdatedAt=new Date().toISOString();
     statusLine.textContent='';
   }catch(error){
     if(!supabaseBackend.hasSession() || error.code==='42501') return endRanking();
+    if(report) content.closest('[data-tv-board]').dataset.tvDelayed='';
     statusLine.textContent=error.code==='PGRST202'
       ?'주간랭킹을 보려면 Supabase에 20차 DB 업데이트를 적용해 주세요.'
       :report?'갱신에 실패했습니다. 마지막으로 불러온 순위를 표시합니다.':'주간랭킹을 불러오지 못했습니다.';
