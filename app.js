@@ -243,17 +243,27 @@ function selectStatisticsDay(day,focusSelector){
 
 function dailyStoreStatistics(){
   const {day,store}=dailyStatistics;
-  return `<section class="panel"><h2>${escapeHtml(day)} 영업일 포인트 · 티켓</h2>
-    ${store?table(['항목','포인트','프리미엄 티켓'],[
-      ['결제 발급',...['points','ticket'].map(currency=>
-        `${gameAmount(store[currency].payment,currency)} <small>(${format(store[currency].paymentCount)}건)</small>`)],
-      ['게임 순차감',...['points','ticket'].map(currency=>{
-        const value=store[currency].netDeducted;
-        return `<strong>${value>0?'+':''}${format(value)} ${currency==='ticket'?'장':'P'}</strong>`;
-      })],
-      ['바이인 차감 · 반환 반영',gameAmount(store.points.netBuyIn,'points'),gameAmount(store.ticket.netBuyIn,'ticket')],
-      ['프라이즈 지급 · 정산 취소 반영',gameAmount(store.points.netPrizes,'points'),gameAmount(store.ticket.netPrizes,'ticket')]
-    ],'',true):'<p class="small">포인트 · 티켓 영업일 지표를 불러올 수 없습니다.</p>'}
+  const currencies=[['points','포인트','P'],['ticket','프리미엄 티켓','장']];
+  const metrics=[['payment','결제 발급'],['netDeducted','게임 순차감']];
+  return `<section class="panel">
+    <div class="heading"><h2>영업일 포인트 · 티켓 현황</h2><time datetime="${escapeHtml(day)}">${escapeHtml(day)}</time></div>
+    ${store?`<div class="store-metrics">
+      ${metrics.map(([key,title])=>`<article class="store-metric" data-metric="${key}">
+        <h3>${title}</h3>
+        <dl>${currencies.map(([currency,label,unit])=>{
+          const value=store[currency][key];
+          const sign=key==='netDeducted' && value>0?'+':'';
+          return `<div><dt>${label}</dt><dd><strong>${sign}${format(value)} <small>${unit}</small></strong>
+            ${key==='payment'?`<span>${format(store[currency].paymentCount)}건</span>`:''}</dd></div>`;
+        }).join('')}</dl>
+      </article>`).join('')}
+    </div>
+    <details class="point-stat-details"><summary>게임 순차감 상세</summary>
+      ${table(['항목','포인트','프리미엄 티켓'],[
+        ['바이인 차감 · 반환 반영',gameAmount(store.points.netBuyIn,'points'),gameAmount(store.ticket.netBuyIn,'ticket')],
+        ['프라이즈 지급 · 정산 취소 반영',gameAmount(store.points.netPrizes,'points'),gameAmount(store.ticket.netPrizes,'ticket')]
+      ],'',true)}
+    </details>`:'<p class="small">포인트 · 티켓 영업일 지표를 불러올 수 없습니다.</p>'}
     <p class="small">당일 19:00~다음 날 19:00 (KST)의 거래 시각 기준입니다. 게임 순차감은 반환을 반영한 바이인에서 정산 취소를 반영한 프라이즈를 뺀 값입니다.</p>
   </section>`;
 }
