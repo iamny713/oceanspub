@@ -6,8 +6,8 @@ let recordsPeriod='month';
 let recordsFilter='all';
 
 const achievementGrades=[
-  ['루키',0],['크루',5],['레귤러',10],['스페셜리스트',17],['챌린저',25],
-  ['베테랑',35],['에이스',45],['마스터',57],['오션스타',70],['레전드',100]
+  ['루키',0],['크루',10],['레귤러',20],['스페셜리스트',30],['챌린저',40],
+  ['베테랑',50],['에이스',60],['마스터',75],['오션스타',90],['레전드',120]
 ];
 
 const achievementGroups=[
@@ -20,18 +20,17 @@ const achievementGroups=[
   ['게임 종류별 기록',[
     ['데일리 누적 우승','types.daily.wins','승',[1,3,5,10,15,25,35,50,75,100]],
     ['딥랭크 누적 우승','types.deep.wins','승',[1,3,5,10,15,25,35,50]],
-    ['MTT 9위 이내','types.mtt.final','회',[1,5]],
-    ['MTT 3위 이내','types.mtt.top3','회',[1,3,10]],
-    ['MTT 우승','types.mtt.wins','승',[1,3,5]],
+    ['MTT 3위 이내','types.mtt.top3','회',[1,3,5,10,15]],
+    ['MTT 우승','types.mtt.wins','승',[1,3,5,7,10]],
     ['오션스 대회 참가','types.tournament.played','회',[1,3,5,7,10,15,20]],
-    ['오션스 대회 12위 이내','types.tournament.top12','회',[1,3]],
-    ['오션스 대회 3위 이내','types.tournament.top3','회',[1,3]],
-    ['오션스 대회 우승','types.tournament.wins','승',[1,3]]
+    ['오션스 대회 12위 이내','types.tournament.top12','회',[1,5,10]],
+    ['오션스 대회 3위 이내','types.tournament.top3','회',[1,3,5]],
+    ['오션스 대회 우승','types.tournament.wins','승',[1,2,3,4,5]]
   ]],
   ['하루 기록',[
-    ['하루에 연속 우승','streak','연승',[2,3,4,5,6]],
+    ['하루에 연속 우승','streak','연승',[2,3,4,5]],
     ['하루에 우승','dailyWins','승',[2,3,4,5]],
-    ['하루에 참가','dailyGames','경기',[3,4,5,6,8]],
+    ['하루에 참가','dailyGames','경기',[4,6,8]],
     ['하루에 머니인','dailyCashes','회',[2,3,4,5]]
   ]],
   ['주간랭킹',[
@@ -46,6 +45,8 @@ const achievementGroups=[
   ]]
 ];
 const hiddenAchievements=[
+  ['월 출석일수 1위','monthlyVisitLeader','집계가 끝난 달에 출석일수 1위 (공동 1위 포함)'],
+  ['월 경기 수 1위','monthlyGameLeader','집계가 끝난 달에 경기 참가 횟수 1위 (공동 1위 포함)'],
   ['프로포커플레이어','proPokerPlayer','같은 주에 MTT·오션스 대회에서 3위 이내 머니인 2회 (일요일 19시 시작)'],
   ['노리바인 대회 우승','noRebuyTournamentWin','첫 바이인만으로 오션스 대회 우승'],
   ['일주일 개근','consecutiveVisits','7일 연속 출석',7],
