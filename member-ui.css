@@ -211,3 +211,24 @@ body[data-view="member"] .table th { color: var(--muted); }
 .achievement-stages li { border: 1px solid var(--line); padding: 2px 7px; border-radius: 7px; color: var(--muted); font-size: .82rem; }
 .achievement-stages li[data-stage="earned"] { background: var(--accent-wash); color: var(--accent-deep); }
 .achievement-stages li[data-stage="next"] { border-color: var(--accent); color: var(--accent-deep); font-weight: 750; }
+
+.achievement-ranking .achievement-ranking-row {
+  display: grid;
+  grid-template-columns: minmax(2.5rem, auto) 2.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem;
+}
+
+.achievement-ranking-row .achievement-emblem {
+  width: 100%;
+  height: auto;
+}
+
+.achievement-ranking-row span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.achievement-ranking-row small {
+  display: block;
+}

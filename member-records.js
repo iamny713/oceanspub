@@ -12,7 +12,7 @@ const achievementGrades=[
 
 const achievementGroups=[
   ['방문과 참가',[
-    ['참가한 경기','played','경기',[1,10,30,50,100,200,300,500,750,1000]],
+    ['참가한 경기','played','경기',[1,10,30,50,100,200,300,500]],
     ['출석일수','visits','일',[3,5,10,20,50,100,200,300,400,500]],
     ['통산 우승','wins','승',[1,5,10,20,30,50,70,100,150]],
     ['통산 머니인','cashes','회',[1,10,30,50,100,150,200,300]]
@@ -52,9 +52,8 @@ const hiddenAchievements=[
   ['일주일 개근','consecutiveVisits','7일 연속 출석',7],
   ['보름 개근','consecutiveVisits','15일 연속 출석',15],
   ['세 번째엔 우승','thirdTime','같은 종류에서 두 경기 연속 준우승 후 우승'],
-  ['다시 돌아온 우승자','comeback','리엔트리한 경기에서 우승'],
+  ['다시 돌아온 우승자','comeback','데일리 또는 딥랭크에서 리엔트리 후 우승'],
   ['준우승 다음은 우승','winAfterSecond','같은 영업일에 준우승 직후 우승'],
-  ['종목을 가리지 않아요','winningVariety','서로 다른 게임 종류 네 가지에서 우승'],
   ['완벽한 하루','perfectDay','하루 3경기 이상 참가해서 전승'],
   ['오션스 올클리어','fullClear','같은 달에 올빙고와 월간 미션 6개를 모두 달성'],
   ['더블 크라운','doubleCrown','같은 영업일에 데일리와 딥랭크 모두 우승']
@@ -189,9 +188,32 @@ function memberGameStatsPage(){
         '<p class="empty-state">종료된 참가 경기가 없어요.</p>'}</section>`;
 }
 
+function achievementRankingPage(){
+  const ranking=memberRecords.achievementRanking;
+  if(!ranking?.updatedAt) return '<p class="empty-state">아직 집계된 업적 랭킹이 없어요.</p>';
+  const {rows,mine,total,updatedAt}=ranking;
+  const row=entry=>{
+    const index=achievementGrades.findLastIndex(([,goal])=>goal<=entry.gradeCount);
+    return `<li class="achievement-ranking-row">
+      <strong>${entry.rank}위</strong>
+      ${achievementBadge(index)}
+      <span><strong>${escapeHtml(entry.nickname)}</strong><small>${achievementGrades[index][0]}</small></span>
+      <strong>${entry.achieved} / ${total}</strong>
+    </li>`;
+  };
+  return `<section class="panel achievement-ranking">
+    <h2>업적 랭킹</h2>
+    <p>고정 업적 기준 · ${transactionTime(updatedAt)} 집계</p>
+    <h3>내 순위</h3>
+    ${mine?`<ol class="record-recent">${row(mine)}</ol>`:'<p class="empty-state">고정 업적을 달성하면 순위에 표시돼요.</p>'}
+    <h3>상위 20위</h3>
+    ${rows.length?`<ol class="record-recent">${rows.map(row).join('')}</ol>`:'<p class="empty-state">달성 기록이 아직 없어요.</p>'}
+  </section>`;
+}
+
 function memberRecordsPage(){
-  return `${recordControls([['grade','업적등급'],['achievements','업적'],['stats','게임 통계']],recordsView,'record-view','내 기록 메뉴')}
-    ${memberRecords?({grade:achievementGradePage,achievements:achievementListPage,stats:memberGameStatsPage})[recordsView]():
+  return `${recordControls([['grade','업적등급'],['achievements','업적'],['ranking','업적 랭킹'],['stats','게임 통계']],recordsView,'record-view','내 기록 메뉴')}
+    ${memberRecords?({grade:achievementGradePage,achievements:achievementListPage,ranking:achievementRankingPage,stats:memberGameStatsPage})[recordsView]():
       '<p class="empty-state">기록을 불러오지 못했어요. 새로고침해 주세요.</p>'}`;
 }
 
