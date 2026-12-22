@@ -75,7 +75,7 @@ function ticketAdjustment(){
       ${memberPicker('대상 회원',data.members.map(member=>[member.id,`${member.name} · ${format(member.ticketBalance)}장`]),'')}
       <label>처리 구분<select name="kind"><option value="issue">발급</option><option value="revoke">회수</option></select></label>
       <label>수량 (장)<input name="amount" type="number" min="1" max="2147483647" required></label>
-      <label>사유<input name="reason" maxlength="120" required></label>
+      <label>사유<input name="reason" maxlength="120" placeholder="결제 발급인 경우 결제 입력" required></label>
       <button class="primary">티켓 처리</button>
     </form>
   </section>`;
@@ -152,9 +152,15 @@ async function loadGameStatistics(from,to,preferredDay){
 async function loadDailyStatistics(day){
   const activeSession=supabaseBackend.sessionId();
   try{
-    const report=await supabaseBackend.rpc('oceans_daily_game_statistics',{p_day:day});
+    const [report,store]=await Promise.all([
+      supabaseBackend.rpc('oceans_daily_game_statistics',{p_day:day}),
+      supabaseBackend.rpc('oceans_daily_store_currency_statistics',{p_day:day}).catch(error=>{
+        if(error.code==='PGRST202') return null;
+        throw error;
+      })
+    ]);
     if(supabaseBackend.sessionId()!==activeSession) throw new Error('다시 로그인해 주세요.');
-    return {day,report,error:''};
+    return {day,report,store,error:''};
   }catch(error){
     if(error.code==='PGRST202'){
       return {day,report:null,error:'일별 게임 통계를 보려면 Supabase에 17차 DB 업데이트를 적용해 주세요.'};
@@ -192,6 +198,23 @@ function gameStatisticsChart(){
       ${statisticsBars(rows,gameStatColumns,'game-chart-day',dailyStatistics.day,'day',
         day=>day.slice(5).replace('-','/'),(value,unit)=>format(value)+unit)}`:
       `<p class="small">${escapeHtml(error)}</p>`}
+  </section>`;
+}
+
+function dailyStoreStatistics(){
+  const {day,store}=dailyStatistics;
+  return `<section class="panel"><h2>${escapeHtml(day)} 영업일 포인트 · 티켓</h2>
+    ${store?table(['항목','포인트','프리미엄 티켓'],[
+      ['결제 발급',...['points','ticket'].map(currency=>
+        `${gameAmount(store[currency].payment,currency)} <small>(${format(store[currency].paymentCount)}건)</small>`)],
+      ['게임 순차감',...['points','ticket'].map(currency=>{
+        const value=store[currency].netDeducted;
+        return `<strong>${value>0?'+':''}${format(value)} ${currency==='ticket'?'장':'P'}</strong>`;
+      })],
+      ['바이인 차감 · 반환 반영',gameAmount(store.points.netBuyIn,'points'),gameAmount(store.ticket.netBuyIn,'ticket')],
+      ['프라이즈 지급 · 정산 취소 반영',gameAmount(store.points.netPrizes,'points'),gameAmount(store.ticket.netPrizes,'ticket')]
+    ],'',true):'<p class="small">포인트 · 티켓 영업일 지표를 불러올 수 없습니다.</p>'}
+    <p class="small">당일 19:00~다음 날 19:00 (KST)의 거래 시각 기준입니다. 게임 순차감은 반환을 반영한 바이인에서 정산 취소를 반영한 프라이즈를 뺀 값입니다.</p>
   </section>`;
 }
 
@@ -302,6 +325,7 @@ function pointStatisticsChart(rows,unit,selected){
 function pointStatisticsPage(){
   const {unit,month,year,rows,error,selected}=pointStatistics;
   return `<div class="page-title"><h1>통계</h1></div>
+    <div data-daily-store-details aria-live="polite">${dailyStoreStatistics()}</div>
     ${gameStatisticsChart()}
     <div data-daily-game-details aria-live="polite">${dailyGameStatistics()}</div>
     <details class="panel point-stat-details" ${pointStatisticsExpanded?'open':''} data-point-summary>
@@ -1145,6 +1169,7 @@ document.addEventListener('click',event=>{
       dailyStatistics=await loadDailyStatistics(day);
       const panel=button.closest('.point-chart-panel');
       panel.outerHTML=gameStatisticsChart();
+      app.querySelector('[data-daily-store-details]').innerHTML=dailyStoreStatistics();
       app.querySelector('[data-daily-game-details]').innerHTML=dailyGameStatistics();
       const selected=app.querySelector('[data-action="game-chart-day"][aria-pressed="true"]');
       selected.closest('.point-chart-scroll').scrollLeft=scroll;
