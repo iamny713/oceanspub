@@ -155,3 +155,7 @@ body[data-view="admin"] :is(.controls,.star-toolbar,.bingo-toolbar) .primary { b
 .store-metric dd small {
   font-size: .55em;
 }
+
+[data-form="admin-ledger-filter"] {
+  align-items: flex-end;
+}
