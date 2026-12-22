@@ -134,13 +134,12 @@ function renderHistory(report){
     node('p','별 이력이 없어요.','empty-state'));
 }
 
-function filterMembers(){
-  const query=form.elements.query.value.trim().normalize('NFC').toLowerCase();
-  const previous=form.elements.member.value;
-  const filtered=members.filter(member=>member.name.normalize('NFC').toLowerCase().includes(query));
-  form.elements.member.replaceChildren(new Option(filtered.length?'회원 선택':'검색 결과 없음',''),
-    ...filtered.map(member=>new Option(member.name,member.id)));
-  if(filtered.some(member=>member.id===previous)) form.elements.member.value=previous;
+function updateMemberOptions(){
+  const select=form.elements.member;
+  const previous=select.value;
+  select.replaceChildren(new Option(members.length?'회원 선택':'등록된 회원 없음',''),
+    ...members.map(member=>new Option(member.name,member.id)));
+  if(members.some(member=>member.id===previous)) select.value=previous;
 }
 
 async function refresh(reset=false){
@@ -156,7 +155,7 @@ async function refresh(reset=false){
   renderRanking();
   if(snapshot){
     members=snapshot.members;
-    filterMembers();
+    updateMemberOptions();
     cursors=target;
     renderHistory(history);
   }
@@ -216,7 +215,6 @@ if(display){
   form.elements.reason.replaceChildren(...Array.from(reasons.keys(),label=>new Option(label,label)));
   form.elements.amount.value=reasons.get(form.elements.reason.value);
   form.elements.reason.addEventListener('change',()=>{form.elements.amount.value=reasons.get(form.elements.reason.value);});
-  form.elements.query.addEventListener('input',filterMembers);
   form.addEventListener('submit',event=>{
     event.preventDefault();
     void run(async()=>{

@@ -8,31 +8,14 @@ let selectedMember=data.members[0]?.id;
 const pendingRequests=new Map();
 const liveGames=()=>data.games.filter(game=>!game.closed);
 const adjustmentReasons={발급:['결제','미션 달성','운영 보상','기타'],회수:['오발급 정정','환불','기타']};
-const pickerChoices=new WeakMap();
 const memberChoices=()=>data.members.map(member=>[
   member.id,`${member.name} · ${points(balance(member.id))}`
 ]);
 
 function memberPicker(label,choices=[],selected='',filter=false){
-  return `<div class="member-picker" data-member-picker>
-    <input type="search" data-member-search aria-label="${label} 닉네임 검색" placeholder="닉네임 검색" autocomplete="off">
-    <label>${label}<select ${filter?'data-member-filter':'name="member" required'}>${options([
-      ['','회원 선택'],...choices
-    ],selected)}</select></label>
-  </div>`;
-}
-
-function filterMemberPicker(picker,choices){
-  const select=picker.querySelector('select');
-  if(choices) pickerChoices.set(picker,choices);
-  if(!pickerChoices.has(picker)){
-    pickerChoices.set(picker,Array.from(select.options).filter(option=>option.value)
-      .map(option=>[option.value,option.textContent]));
-  }
-  const query=picker.querySelector('[data-member-search]').value.trim().normalize('NFC').toLowerCase();
-  const matches=pickerChoices.get(picker).filter(([,label])=>label.normalize('NFC').toLowerCase().includes(query));
-  const selected=matches.some(([id])=>id===select.value)?select.value:'';
-  select.innerHTML=options([['',matches.length?'회원 선택':'검색 결과가 없습니다.'],...matches],selected);
+  return `<label>${label}<select data-searchable-select="${label}" data-search-placeholder="닉네임 검색" ${filter?'data-member-filter':'name="member" required'}>${options([
+    ['','회원 선택'],...choices
+  ],selected)}</select></label>`;
 }
 
 const ledgerCodes={발급:'issue',지급:'award',차감:'buy_in',회수:'revoke'};
@@ -426,7 +409,7 @@ function entryLimitField(limit=null){
 function entryRegistration(running){
   if(!running.length) return '<p class="small">진행 중인 게임이 없습니다.</p>';
   return `<form class="stack" data-form="entry">
-    <label>게임 번호<select name="game">${options(running.map(game=>[
+    <label>게임 번호<select name="game" data-searchable-select="게임 번호">${options(running.map(game=>[
       game.no,gameTitle(game)
     ]),entrySelection.game)}</select></label>
     <label>등록 유형<select name="kind">${options(Object.entries(entryKinds),entrySelection.kind)}</select></label>
@@ -452,9 +435,11 @@ function updateEntryRegistration(form){
     if(kind==='rebuy') return player && player.rank===null;
     return Boolean(player);
   }):[];
-  filterMemberPicker(form.querySelector('[data-member-picker]'),eligible.map(member=>[
+  const select=form.elements.member;
+  const selected=select.value;
+  select.innerHTML=options([['',eligible.length?'회원 선택':'등록 가능한 회원 없음'],...eligible.map(member=>[
     member.id,`${member.name} · ${game.buyCurrency==='ticket'?gameAmount(member.ticketBalance,'ticket'):points(balance(member.id))}`
-  ]));
+  ])],selected);
   form.querySelector('[data-register-entry]').disabled=!eligible.length;
   updateEntryCharge(form,true);
 }
@@ -527,7 +512,7 @@ function gameResultForm(game,player){
     <p class="small">${escapeHtml(gameTitle(game))}</p>
     <input type="hidden" name="game" value="${game.no}">
     <input type="hidden" name="member" value="${escapeHtml(player.member)}">
-    <label>순위<select name="rank" autofocus>${options(ranks.map(rank=>[rank,`${rank}위`]),player.rank ?? ranks.at(-1))}</select></label>
+    <label>순위<select name="rank" data-searchable-select="순위" autofocus>${options(ranks.map(rank=>[rank,`${rank}위`]),player.rank ?? ranks.at(-1))}</select></label>
     ${prizeFields(data.combinedPrizes)}
     <p class="small">게임을 종료하면 저장한 프라이즈를 한 번에 지급합니다.</p>
     <p class="status" role="status" data-result-feedback></p>
@@ -605,7 +590,7 @@ function gameCard(game){
     ${!canEdit && !game.closed && open.length?`<form class="stack" data-form="out">
       <input type="hidden" name="game" value="${game.no}">
       ${memberPicker('아웃 회원',open.map(player=>[player.member,memberName(player.member)]))}
-      <label>확정 순위<select name="rank">${options(ranks.map(rank=>[rank,`${rank}위`]),ranks.at(-1))}</select></label>
+      <label>확정 순위<select name="rank" data-searchable-select="순위">${options(ranks.map(rank=>[rank,`${rank}위`]),ranks.at(-1))}</select></label>
       ${prizeFields(data.combinedPrizes)}
       <small data-prize-note></small>
       <button class="primary">아웃 기록</button>
@@ -727,11 +712,11 @@ function gamePage(){
     ${announcementPanel()}<div class="game-work-grid">
     <section class="panel game-open-panel"><h2>게임 열기</h2>
       ${data.templates.length?`<form class="stack" data-form="open">
-        <label>게임 종류<select name="template">${options(data.templates.map(item=>[
+        <label>게임 종류<select name="template" data-searchable-select="게임 종류">${options(data.templates.map(item=>[
           item.id,`${item.name} · ${gameAmount(item.buyIn,item.buyCurrency)}`
         ]))}</select></label>
         ${data.entryManagement?entryLimitField(data.templates[0].entryLimit):''}
-        ${staffAccounts!==null?`<label>담당 딜러 (선택)<select name="dealer">${options([
+        ${staffAccounts!==null?`<label>담당 딜러 (선택)<select name="dealer" data-searchable-select="담당 딜러">${options([
           ['','미지정'],...namedDealers.map(account=>[account.id,`${account.name} · ${account.email}`])
         ],'')}</select></label>`:''}
         <button class="primary">새 게임 생성</button>
@@ -740,7 +725,7 @@ function gamePage(){
     <section class="panel action-panel game-entry-panel"><h2>바이인 등록</h2>
       ${data.entryManagement?entryRegistration(running):accepting.length?`<form class="stack" data-form="buy">
         ${memberPicker('회원',memberChoices())}
-        <label>게임 번호<select name="game">${options(accepting.map(game=>[
+        <label>게임 번호<select name="game" data-searchable-select="게임 번호">${options(accepting.map(game=>[
           game.no,`${gameTitle(game)} · ${gameAmount(game.buyIn,game.buyCurrency)}`
         ]))}</select></label><button class="primary">등록하고 포인트 차감</button>
       </form>`:'<p class="small">참가 접수 중인 게임이 없습니다.</p>'}
@@ -1231,7 +1216,7 @@ document.addEventListener('click',event=>{
   }
   if(action==='focus-point-adjustment'){
     const panel=app.querySelector('#point-adjustment');
-    (panel?.querySelector('[data-member-search]') ?? panel)?.focus({preventScroll:true});
+    (panel?.querySelector('select[data-searchable-select]') ?? panel)?.focus({preventScroll:true});
     panel?.scrollIntoView({block:'start'});
     return;
   }
@@ -1412,11 +1397,6 @@ app.addEventListener('input',event=>{
     return;
   }
   const form=event.target.form;
-  if(event.target.matches('[data-member-search]')){
-    const previous=form?.elements.member?.value;
-    filterMemberPicker(event.target.closest('[data-member-picker]'));
-    if(form?.dataset.form==='entry' && previous!==form.elements.member.value) updateEntryCharge(form,true);
-  }
   if(form?.dataset.form==='entry' && event.target.name==='entryAmount') updateEntryCharge(form);
 });
 

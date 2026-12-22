@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>오션스펍 · 별 미션</title>
-<link rel="stylesheet" href="styles.css?v=34">
 <link rel="stylesheet" href="star-mission.css?v=2">
+<link rel="stylesheet" href="styles.css?v=35">
 <link rel="stylesheet" href="admin-ui.css?v=1">
 <link rel="stylesheet" href="tv-fit.css?v=1">
 <script defer src="supabase-browser.js?v=5"></script>
 <script defer src="branch-controls.js?v=1"></script>
-<script defer src="star-mission.js?v=2"></script>
+<script defer src="select-picker.js?v=1"></script>
+<script defer src="star-mission.js?v=3"></script>
 <script defer src="tv-fit.js?v=1"></script>
 </head>
 <body data-view="admin">
@@ -34,8 +35,7 @@
       <section class="panel" id="star-grant-panel">
         <h2>별 지급</h2>
         <form id="star-grant" class="stack">
-          <label>회원 검색<input name="query" type="search" placeholder="닉네임 검색" autocomplete="off"></label>
-          <label>회원<select name="member" required></select></label>
+          <label>회원<select name="member" data-searchable-select="회원" data-search-placeholder="닉네임 검색" required></select></label>
           <label>지급 사유<select name="reason" required></select></label>
           <label>별 개수<input name="amount" type="number" min="1" max="2147483647" step="1" required></label>
           <button class="primary" type="submit">별 지급</button>

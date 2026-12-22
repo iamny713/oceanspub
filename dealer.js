@@ -81,7 +81,7 @@ function showDialog(title,body){
 
 function openGameDialog(){
   showDialog('새 게임 등록',`<form class="stack" data-form="new-game">
-    <label>게임 종류<select name="template">${options(snapshot.templates.map(item=>[item.id,item.name]),'')}</select></label>
+    <label>게임 종류<select name="template" data-searchable-select="게임 종류">${options(snapshot.templates.map(item=>[item.id,item.name]),'')}</select></label>
     <label>최대 엔트리<input name="limit" type="number" inputmode="numeric" min="1" max="2147483647" placeholder="비워두면 무제한" value="${snapshot.templates[0].entryLimit ?? ''}"></label>
     <button class="primary">게임 열기</button>
   </form>`);
@@ -90,14 +90,13 @@ function openGameDialog(){
 function renderEntryMembers(form){
   const game=snapshot.games[0];
   const kind=form.elements.kind.value;
-  const query=form.elements.search.value.trim().normalize('NFC').toLocaleLowerCase('ko-KR');
   const players=new Map(game.players.map(player=>[player.id,player]));
   const atLimit=kind!=='rebuy' && game.entryLimit!==null && game.entriesUsed>=game.entryLimit;
   const previous=form.elements.member.value;
   const choices=atLimit?[]:entryMembers.filter(member=>{
     const player=players.get(member.id);
     const eligible=kind==='buy'?!player:kind==='rebuy'?player?.rank===null:Boolean(player);
-    return eligible && member.nickname.normalize('NFC').toLocaleLowerCase('ko-KR').includes(query);
+    return eligible;
   });
   form.elements.member.innerHTML=options([
     ['',atLimit?'남은 엔트리 없음':choices.length?'회원 선택':'등록 가능한 회원 없음'],
@@ -114,13 +113,13 @@ async function openEntryDialog(game){
   if(active!==supabaseBackend.sessionId()) return;
   showDialog('바이인 등록',`<form class="stack" data-form="entry">
     <label>등록 유형<select name="kind">${options(Object.entries(entryKinds),'buy')}</select></label>
-    <label>닉네임 검색<input name="search" type="search" placeholder="닉네임 입력" autocomplete="off" autofocus></label>
-    <label><span id="dealer-entry-member-label">회원</span><select name="member" aria-labelledby="dealer-entry-member-label" required></select></label>
+    <label><span id="dealer-entry-member-label">회원</span><select name="member" data-searchable-select="회원" data-search-placeholder="닉네임 검색" aria-labelledby="dealer-entry-member-label" required></select></label>
     <p>${game.buyIn===0?'무료 등록':`등록 시 ${gameAmount(game.buyIn,game.buyCurrency)} 차감`}</p>
     <button type="submit" class="primary" data-entry-label>바인 등록</button>
   </form>`);
-  renderEntryMembers(app.querySelector('[data-form="entry"]'));
-  app.querySelector('[data-form="entry"] input').focus();
+  const form=app.querySelector('[data-form="entry"]');
+  renderEntryMembers(form);
+  form.elements.member.focus();
 }
 
 async function saveEntry(values){
@@ -152,10 +151,9 @@ async function saveEntry(values){
   const feedback=dialog.querySelector('[data-result-feedback]');
   feedback.textContent=message;
   feedback.dataset.tone='success';
-  form.elements.search.value='';
   form.elements.member.value='';
   renderEntryMembers(form);
-  form.elements.search.focus();
+  form.elements.member.focus();
 }
 
 function editPlayer(game,player){
@@ -163,7 +161,7 @@ function editPlayer(game,player){
   const available=Array.from({length:game.players.length},(_,i)=>game.players.length-i).filter(rank=>!used.has(rank));
   const rank=player.rank ?? available[0];
   showDialog(escapeHtml(player.nickname)+' · 결과 입력',`<form class="stack" data-form="result" data-player-id="${escapeHtml(player.id)}">
-    <label>순위<select name="rank" required>${options(available.map(item=>[item,item+'위']),rank)}</select></label>
+    <label>순위<select name="rank" data-searchable-select="순위" required>${options(available.map(item=>[item,item+'위']),rank)}</select></label>
     ${prizeFields(snapshot.combinedPrizes,player.rank===null?game.rules[rank-1]:player)}
     <button class="primary">결과 저장</button>
     ${player.rank===null?'':'<button type="button" data-dealer="undo">순위 입력 취소</button>'}
@@ -217,12 +215,6 @@ document.addEventListener('click',event=>{
     case 'logout': supabaseBackend.logout(); return resetDealer();
     case 'refresh': return runRemote(async()=>{await refreshDealer();message='';renderDealer();});
     case 'undo': return runRemote(()=>saveResult(app.querySelector('dialog form'),true),'순위 입력을 취소하는 중…');
-  }
-});
-
-app.addEventListener('input',event=>{
-  if(event.target.name==='search' && event.target.form?.dataset.form==='entry'){
-    renderEntryMembers(event.target.form);
   }
 });
 
