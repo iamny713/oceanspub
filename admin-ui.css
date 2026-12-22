@@ -72,3 +72,29 @@ body[data-view="admin"] :is(.controls,.star-toolbar,.bingo-toolbar) .primary { b
 .template-category-form :is(select,button) { min-height: 44px; }
 .member-directory-balances { display: grid; justify-items: end; text-align: right; }
 .member-directory-balances small { color: var(--muted); white-space: nowrap; }
+
+.member-directory-list .admin-member-nickname {
+  display: block;
+  white-space: normal;
+}
+
+.admin-member-grade,
+.admin-member-grade-detail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-member-grade {
+  font-size: .85rem;
+}
+
+.admin-member-grade img {
+  width: 24px;
+  height: auto;
+}
+
+.admin-member-grade-detail {
+  flex-wrap: wrap;
+  margin-top: 12px;
+}

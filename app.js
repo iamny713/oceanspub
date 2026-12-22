@@ -701,6 +701,21 @@ function matchesDirectory(member){
   return member.name.normalize('NFC').toLowerCase().includes(directoryQuery.trim().normalize('NFC').toLowerCase());
 }
 
+async function loadMemberAchievementGrades(){
+  try{
+    return await supabaseBackend.rpc('oceans_admin_member_achievement_grades');
+  }catch(error){
+    return null;
+  }
+}
+
+function memberAchievementGrade(member){
+  const count=data.memberAchievementGrades?.counts?.[member.id];
+  if(!Number.isInteger(count)) return '<span class="small">미집계</span>';
+  const index=achievementGrades.findLastIndex(([,goal])=>goal<=count);
+  return `<span class="admin-member-grade">${achievementBadge(index)}<span>${achievementGrades[index][0]}</span></span>`;
+}
+
 function memberAdmin(){
   const selected=data.members.find(member=>member.id===selectedMember);
   return `<div class="page-title"><h1>회원 관리</h1></div><div class="member-management">
@@ -709,7 +724,7 @@ function memberAdmin(){
       <label>닉네임 검색<input type="search" data-directory-search placeholder="닉네임 입력" autocomplete="off" value="${escapeHtml(directoryQuery)}"></label>
       <ul class="member-directory-list">${data.members.map(member=>`<li data-directory-member="${escapeHtml(member.id)}" ${matchesDirectory(member)?'':'hidden'}>
         <button type="button" data-action="member-detail" data-id="${escapeHtml(member.id)}" aria-current="${member.id===selectedMember}">
-          <span>${escapeHtml(member.name)}</span><span class="member-directory-balances"><strong>${points(member.balance)}</strong>
+          <span><strong class="admin-member-nickname">${escapeHtml(member.name)}</strong>${memberAchievementGrade(member)}</span><span class="member-directory-balances"><strong>${points(member.balance)}</strong>
           ${data.premiumTickets?`<small>${gameAmount(member.ticketBalance,'ticket')}</small>`:''}</span>
         </button>
       </li>`).join('')}</ul>
@@ -721,6 +736,9 @@ function memberAdmin(){
         ${data.memberPasswordReset?`<button type="button" data-action="reset-member-password" data-id="${escapeHtml(selected.id)}">비밀번호 초기화</button>`:''}
         </div>${selected.memberName?`<p>회원 이름 ${escapeHtml(selected.memberName)}</p>`:''}<p class="balance-label">사용 가능 포인트</p>
         <div class="balance">${points(selected.balance)}</div>
+        <div class="admin-member-grade-detail"><span>업적등급</span> ${memberAchievementGrade(selected)}
+          ${data.memberAchievementGrades?.updatedAt?`<span class="small">${transactionTime(data.memberAchievementGrades.updatedAt)} 기준</span>`:''}
+        </div>
       </section>
       ${data.premiumTickets?`<section class="panel"><h2>${ticketName}</h2>
         <p>보유 <strong>${format(selected.ticketBalance)}장</strong></p>
@@ -796,6 +814,7 @@ async function applySnapshot(next,member=selectedMember){
   if(id && (tab==='members' || (tab==='points' && !ledger))){
     next.ledger=await supabaseBackend.rpc('oceans_ledger',{p_member:id});
   }
+  if(tab==='members') next.memberAchievementGrades=await loadMemberAchievementGrades();
   if(next.premiumTickets && tab==='members' && id) next.tickets=await supabaseBackend.rpc('oceans_ticket_history',{p_member:id});
   const closed=next.entryManagement && tab==='games'?await loadHistory(emptyHistory(gameHistory.day)):null;
   const memberClosed=next.entryManagement && tab==='members' && id?await loadHistory(emptyHistory(),id):null;
@@ -1105,7 +1124,11 @@ document.addEventListener('click',event=>{
           ]);
         }
         else{
-          data.ledger=await supabaseBackend.rpc('oceans_ledger',{p_member:selectedMember});
+          const [ledger,grades]=await Promise.all([
+            supabaseBackend.rpc('oceans_ledger',{p_member:selectedMember}),loadMemberAchievementGrades()
+          ]);
+          data.ledger=ledger;
+          data.memberAchievementGrades=grades;
           if(data.premiumTickets) data.tickets=await supabaseBackend.rpc('oceans_ticket_history',{p_member:selectedMember});
           if(data.entryManagement) memberHistory=await loadHistory(emptyHistory(),selectedMember);
         }
