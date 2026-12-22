@@ -98,3 +98,14 @@ body[data-view="admin"] :is(.controls,.star-toolbar,.bingo-toolbar) .primary { b
   flex-wrap: wrap;
   margin-top: 12px;
 }
+
+.daily-statistics-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.daily-statistics-controls .row {
+  flex-wrap: wrap;
+}

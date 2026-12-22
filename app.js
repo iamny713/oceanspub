@@ -126,27 +126,36 @@ function initialDailyStatistics(){
 }
 let dailyStatistics=initialDailyStatistics();
 
+function offsetStatisticsDay(day,days){
+  const date=new Date(day+'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate()+days);
+  return date.toISOString().split('T')[0];
+}
+
 function initialGameStatistics(){
   const to=latestBusinessDay(new Date());
-  const start=new Date(to+'T00:00:00Z');
-  start.setUTCDate(start.getUTCDate()-6);
-  return {from:start.toISOString().slice(0,10),to,rows:null,error:''};
+  return {from:offsetStatisticsDay(to,-6),to,rows:null,error:''};
 }
 let gameStatistics=initialGameStatistics();
 
-async function loadGameStatistics(from,to,preferredDay){
+async function loadGameStatistics(from,to){
   try{
     const rows=await supabaseBackend.rpc('oceans_game_statistics_range',{p_from:from,p_to:to});
-    const day=preferredDay>=from && preferredDay<=to?preferredDay:to;
-    const detail=await loadDailyStatistics(day);
     gameStatistics={from,to,rows,error:''};
-    dailyStatistics=detail;
   }catch(error){
     if(error.code!=='PGRST202') throw error;
-    const detail=await loadDailyStatistics(preferredDay);
     gameStatistics={from,to,rows:null,error:'기간별 게임 차트를 보려면 Supabase에 18차 DB 업데이트를 적용해 주세요.'};
-    dailyStatistics=detail;
   }
+}
+
+async function refreshStatistics(){
+  const [detail,points]=await Promise.all([
+    loadDailyStatistics(dailyStatistics.day),
+    loadPointStatistics(pointStatistics),
+    loadGameStatistics(gameStatistics.from,gameStatistics.to)
+  ]);
+  dailyStatistics=detail;
+  pointStatistics=points;
 }
 
 async function loadDailyStatistics(day){
@@ -190,15 +199,46 @@ function gameStatisticsChart(){
       <button class="primary">조회</button>
     </form>
     ${rows?`<p class="small">당일 19:00~다음 날 19:00 (KST) 기준이에요. 막대를 선택하면 해당 영업일의 게임 내역을 볼 수 있어요.</p>
-      <div class="point-chart-reading"><strong>${escapeHtml(selected?.day)}</strong>
+      ${selected?`<div class="point-chart-reading"><strong>${escapeHtml(selected.day)}</strong>
         <ul>${gameStatColumns.map(([key,label,unit])=>`<li data-series="${key}">
           <span class="point-series-dot" aria-hidden="true"></span>${label} <b>${format(selected?.[key] ?? 0)}${unit}</b>
         </li>`).join('')}</ul>
-      </div>
+      </div>`:''}
       ${statisticsBars(rows,gameStatColumns,'game-chart-day',dailyStatistics.day,'day',
         day=>day.slice(5).replace('-','/'),(value,unit)=>format(value)+unit)}`:
       `<p class="small">${escapeHtml(error)}</p>`}
   </section>`;
+}
+
+function dailyStatisticsControls(){
+  const today=latestBusinessDay(new Date());
+  const {day}=dailyStatistics;
+  return `<section class="panel" aria-labelledby="daily-statistics-title">
+    <h2 id="daily-statistics-title">일별 조회</h2>
+    <form class="daily-statistics-controls" data-form="daily-statistics">
+      <label>영업일 (KST)<input type="date" name="day" value="${escapeHtml(day)}" max="${today}" required></label>
+      <div class="row">
+        <button class="primary" type="submit">조회</button>
+        <button type="button" data-action="daily-stat-previous">이전 날</button>
+        <button type="button" data-action="daily-stat-next" ${day>=today?'disabled':''}>다음 날</button>
+        <button type="button" data-action="daily-stat-today">오늘 영업일</button>
+      </div>
+    </form>
+    <p class="small">영업일은 당일 19:00부터 다음 날 19:00까지입니다.</p>
+  </section>`;
+}
+
+function selectStatisticsDay(day,focusSelector){
+  return runRemote(async()=>{
+    const chart=app.querySelector('.point-chart-panel .point-chart-scroll');
+    const scroll=chart?.scrollLeft;
+    dailyStatistics=await loadDailyStatistics(day);
+    message='';
+    render();
+    const newChart=app.querySelector('.point-chart-panel .point-chart-scroll');
+    if(newChart && scroll!=null) newChart.scrollLeft=scroll;
+    (app.querySelector(focusSelector) || app.querySelector('[data-form="daily-statistics"] [name="day"]'))?.focus({preventScroll:true});
+  },'일별 통계를 불러오는 중…');
 }
 
 function dailyStoreStatistics(){
@@ -325,9 +365,9 @@ function pointStatisticsChart(rows,unit,selected){
 function pointStatisticsPage(){
   const {unit,month,year,rows,error,selected}=pointStatistics;
   return `<div class="page-title"><h1>통계</h1></div>
-    <div data-daily-store-details aria-live="polite">${dailyStoreStatistics()}</div>
+    ${dailyStatisticsControls()}
+    <div aria-live="polite">${dailyStoreStatistics()}${dailyGameStatistics()}</div>
     ${gameStatisticsChart()}
-    <div data-daily-game-details aria-live="polite">${dailyGameStatistics()}</div>
     <details class="panel point-stat-details" ${pointStatisticsExpanded?'open':''} data-point-summary>
       <summary>기간별 포인트 흐름</summary>
     <p class="small">영업일 기준 · 당일 19:00~다음 날 19:00 (KST)</p>
@@ -1130,9 +1170,7 @@ document.addEventListener('click',event=>{
     }
     if(nextTab==='point-stats'){
       return runRemote(async()=>{
-        [,pointStatistics]=await Promise.all([
-          loadGameStatistics(gameStatistics.from,gameStatistics.to,dailyStatistics.day),loadPointStatistics(pointStatistics)
-        ]);
+        await refreshStatistics();
         showTab();
       },'포인트 통계를 불러오는 중…');
     }
@@ -1162,19 +1200,14 @@ document.addEventListener('click',event=>{
     return showTab();
   }
   if(action==='game-chart-day'){
-    const day=button.dataset.period;
-    if(day===dailyStatistics.day) return;
-    const scroll=button.closest('.point-chart-scroll').scrollLeft;
-    return runRemote(async()=>{
-      dailyStatistics=await loadDailyStatistics(day);
-      const panel=button.closest('.point-chart-panel');
-      panel.outerHTML=gameStatisticsChart();
-      app.querySelector('[data-daily-store-details]').innerHTML=dailyStoreStatistics();
-      app.querySelector('[data-daily-game-details]').innerHTML=dailyGameStatistics();
-      const selected=app.querySelector('[data-action="game-chart-day"][aria-pressed="true"]');
-      selected.closest('.point-chart-scroll').scrollLeft=scroll;
-      selected.focus({preventScroll:true});
-    },'선택한 날짜의 게임을 불러오는 중…');
+    return selectStatisticsDay(button.dataset.period,'[data-action="game-chart-day"][aria-pressed="true"]');
+  }
+  if(['daily-stat-previous','daily-stat-next','daily-stat-today'].includes(action)){
+    const today=latestBusinessDay(new Date());
+    const day=action==='daily-stat-today'?today:
+      offsetStatisticsDay(dailyStatistics.day,action==='daily-stat-previous'?-1:1);
+    if(day<=today) return selectStatisticsDay(day,`[data-action="${action}"]:not(:disabled)`);
+    return;
   }
   if(action==='point-chart-period'){
     const row=pointStatistics.rows?.find(item=>item.period===button.dataset.period);
@@ -1216,9 +1249,7 @@ document.addEventListener('click',event=>{
   if(action==='refresh'){
     return runRemote(async()=>{
       if(tab==='point-stats'){
-        [,pointStatistics]=await Promise.all([
-          loadGameStatistics(gameStatistics.from,gameStatistics.to,dailyStatistics.day),loadPointStatistics(pointStatistics)
-        ]);
+        await refreshStatistics();
       }
       else if(tab==='accounts') await loadStaffAccounts();
       else if(tab==='games') await Promise.all([refreshRemote(),loadStaffAccounts()]);
@@ -1441,9 +1472,12 @@ app.addEventListener('submit',event=>{
   event.preventDefault();
   const mode=event.target.dataset.form;
   const values=new FormData(event.target);
+  if(mode==='daily-statistics'){
+    return selectStatisticsDay(values.get('day'),'[data-form="daily-statistics"] [name="day"]');
+  }
   if(mode==='game-statistics'){
     return runRemote(async()=>{
-      await loadGameStatistics(values.get('from'),values.get('to'),dailyStatistics.day);
+      await loadGameStatistics(values.get('from'),values.get('to'));
       message='';
       render();
     },'기간별 게임 통계를 불러오는 중…');
