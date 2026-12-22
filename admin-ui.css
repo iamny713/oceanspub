@@ -156,6 +156,11 @@ body[data-view="admin"] :is(.controls,.star-toolbar,.bingo-toolbar) .primary { b
   font-size: .55em;
 }
 
-[data-form="admin-ledger-filter"] {
+[data-form="admin-ledger-filter"],
+[data-form="member-name"] {
   align-items: flex-end;
+}
+
+[data-form="member-name"] {
+  margin-bottom: 12px;
 }
