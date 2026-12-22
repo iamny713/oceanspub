@@ -601,3 +601,21 @@ select:disabled {
   background: var(--accent-wash, #e5f0ef);
   border-color: var(--accent);
 }
+
+.select-picker-inline[popover] {
+  position: fixed;
+  inset: auto;
+  display: none;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 5px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px #211b1426;
+}
+
+.select-picker-inline[popover]:popover-open {
+  display: grid;
+}
