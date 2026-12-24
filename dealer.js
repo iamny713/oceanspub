@@ -95,6 +95,8 @@ function showDialog(title,body){
   dialog.innerHTML=`<div class="dealer-dialog-head"><h2 id="dealer-dialog-title">${title}</h2>
     <button type="button" data-dealer="close">닫기</button></div>
     <p class="status" role="status" data-result-feedback></p>${body}`;
+  selectPicker?.enhanceWithin(dialog);
+  dialog.oncancel=event=>{if(remotePending) event.preventDefault();};
   dialog.showModal();
 }
 
@@ -122,6 +124,7 @@ function renderEntryMembers(form){
     ...choices.map(member=>[member.id,member.nickname])
   ],previous);
   form.elements.member.disabled=!choices.length;
+  selectPicker?.sync(form.elements.member);
   form.querySelector('button[type="submit"]').disabled=!choices.length;
   form.querySelector('[data-entry-label]').textContent=entryKinds[kind]+' 등록';
 }
@@ -138,7 +141,8 @@ async function openEntryDialog(game){
   </form>`);
   const form=app.querySelector('[data-form="entry"]');
   renderEntryMembers(form);
-  form.elements.member.focus();
+  if(selectPicker) selectPicker.focus(form.elements.member);
+  else form.elements.member.focus();
 }
 
 async function saveEntry(values){
@@ -172,7 +176,8 @@ async function saveEntry(values){
   feedback.dataset.tone='success';
   form.elements.member.value='';
   renderEntryMembers(form);
-  form.elements.member.focus();
+  if(selectPicker) selectPicker.focus(form.elements.member);
+  else form.elements.member.focus();
 }
 
 function editPlayer(game,player){

@@ -1240,7 +1240,9 @@ document.addEventListener('click',event=>{
   }
   if(action==='focus-point-adjustment'){
     const panel=app.querySelector('#point-adjustment');
-    (panel?.querySelector('select[data-searchable-select]') ?? panel)?.focus({preventScroll:true});
+    const select=panel?.querySelector('select[data-searchable-select]');
+    if(select && selectPicker) selectPicker.focus(select);
+    else (select ?? panel)?.focus({preventScroll:true});
     panel?.scrollIntoView({block:'start'});
     return;
   }
@@ -1307,6 +1309,7 @@ document.addEventListener('click',event=>{
       const dialog=app.lastElementChild;
       dialog.addEventListener('cancel',event=>{if(remotePending) event.preventDefault();});
       dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+      selectPicker?.enhanceWithin(dialog);
       dialog.showModal();
     },'회수할 프라이즈를 확인하는 중…');
   }
@@ -1339,6 +1342,7 @@ document.addEventListener('click',event=>{
     showPrizeFields(dialog.querySelector('form'),true);
     dialog.addEventListener('cancel',event=>{if(remotePending) event.preventDefault();});
     dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    selectPicker?.enhanceWithin(dialog);
     dialog.showModal();
     return;
   }
@@ -1408,6 +1412,7 @@ document.addEventListener('click',event=>{
       const dialog=app.lastElementChild;
       dialog.addEventListener('cancel',event=>{if(remotePending) event.preventDefault();});
       dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+      selectPicker?.enhanceWithin(dialog);
       dialog.showModal();
       return;
     }
@@ -1455,7 +1460,7 @@ app.addEventListener('change',event=>{
       pointStatistics=await loadPointStatistics({...pointStatistics,unit});
       message='';
       render();
-      app.querySelector('[data-form="point-statistics"] [name="unit"]')?.focus();
+      selectPicker?.focus(app.querySelector('[data-form="point-statistics"] [name="unit"]'));
     },'포인트 통계를 불러오는 중…');
   }
   if(event.target.matches('[data-game-history-date]')){
@@ -1475,7 +1480,7 @@ app.addEventListener('change',event=>{
   if(event.target.matches('[data-ledger-filter]')){
     ledgerKind=event.target.value;
     render();
-    app.querySelector('[data-ledger-filter]')?.focus();
+    selectPicker?.focus(app.querySelector('[data-ledger-filter]'));
   }
   if(event.target.form?.dataset.form==='entry'){
     if(['game','kind'].includes(event.target.name)) updateEntryRegistration(event.target.form);

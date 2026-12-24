@@ -307,7 +307,7 @@ app.addEventListener('change',event=>{
   render();
   const history=app.querySelector('#full-point-history');
   if(history) history.open=true;
-  app.querySelector('[data-ledger-filter]')?.focus();
+  selectPicker?.focus(app.querySelector('[data-ledger-filter]'));
 });
 
 supabaseBackend.onSessionEnded(resetMember);
