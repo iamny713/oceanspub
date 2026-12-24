@@ -39,6 +39,7 @@ function playerRows(game){
 }
 
 function renderDealer(keepDialog=false){
+  const previousScroll=window.scrollY;
   header.innerHTML=`<div class="topbar dealer-top"><span class="dealer-brand">OCEANS <b>♦</b> PUB</span>
     ${snapshot?'<div class="dealer-tools"><button type="button" data-dealer="refresh">새로고침</button><button type="button" data-dealer="logout">로그아웃</button></div>':''}</div>`;
   const status=`<p class="status" role="status">${escapeHtml(message)}</p>`;
@@ -60,7 +61,8 @@ function renderDealer(keepDialog=false){
     ${game?`<h2>${escapeHtml(gameLabel(game))}</h2>
       ${game.buyIn!==undefined?`<div class="dealer-entry-bar">
         <p>기본 바이인 ${gameAmount(game.buyIn,game.buyCurrency)} · 엔트리 ${game.entriesUsed} / ${game.entryLimit ?? '무제한'}</p>
-        <button type="button" class="primary" data-dealer="entry">바이인 등록</button>
+        <div class="row"><button type="button" class="primary" data-dealer="entry">바이인 등록</button>
+        <button type="button" class="danger" data-dealer="cancel-game">게임 등록 취소</button></div>
       </div>`:''}
       <div class="dealer-participants"><h2>참가자</h2><span>입력 완료 ${game.players.filter(player=>player.rank!==null).length} / ${game.players.length}명</span></div>
       ${game.players.length?`<div class="row"><label>참가자 검색<input type="search" data-dealer-player-search value="${escapeHtml(playerQuery)}" placeholder="닉네임"></label>
@@ -81,6 +83,7 @@ function renderDealer(keepDialog=false){
       <dialog class="dealer-dialog" aria-labelledby="dealer-dialog-title"></dialog>`;
   }
   filterDealerPlayers();
+  if(window.scrollY!==previousScroll) window.scrollTo({top:previousScroll,behavior:'instant'});
 }
 
 async function connectDealer(load){
@@ -231,6 +234,12 @@ document.addEventListener('click',event=>{
   switch(event.target.closest('[data-dealer]')?.dataset.dealer){
     case 'entry': return runRemote(()=>openEntryDialog(game),'회원 목록을 불러오는 중…');
     case 'open': return openGameDialog();
+    case 'cancel-game': return game && showDialog('게임 등록 취소',`<form class="stack" data-form="cancel-game">
+      <input type="hidden" name="game" value="${escapeHtml(game.id)}">
+      <p><strong>${escapeHtml(gameLabel(game))}</strong> 등록을 취소할까요?</p>
+      <p>참가자에게 실제 차감된 포인트나 티켓은 반환됩니다.</p>
+      <button type="submit" class="danger">등록 취소 확정</button>
+    </form>`);
     case 'complete': return showDialog('입력 완료',`<form class="stack" data-form="complete">
       <p>저장한 결과를 관리자에게 전달합니다. 이후 정산과 수정은 관리자 화면에서 진행합니다.</p>
       <button class="primary">관리자에게 전달</button>
@@ -276,6 +285,15 @@ app.addEventListener('submit',event=>{
     return runRemote(()=>connectDealer(()=>supabaseBackend.login(values.get('name'),values.get('password'))),'로그인하는 중…');
   }
   if(form.dataset.form==='entry') return runRemote(()=>saveEntry(values),'바이인을 등록하는 중…');
+  if(form.dataset.form==='cancel-game'){
+    return runRemote(async()=>{
+      await supabaseBackend.rpc('oceans_cancel_game',{p_game:values.get('game')});
+      if(!snapshot) return;
+      snapshot.games=[];
+      snapshot.activeBranch=null;
+      await updateAfterWrite('게임 등록을 취소했습니다.');
+    },'게임 등록을 취소하는 중…');
+  }
   if(form.dataset.form==='complete'){
     return runRemote(async()=>{
       const game=snapshot.games[0];

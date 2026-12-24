@@ -16,6 +16,9 @@ const selectPicker=(() => {
   document.addEventListener('pointerdown',event=>{
     const menuOpen=typeof inline.hidePopover==='function' && inline.matches(':popover-open');
     backdropTarget=event.button===0 && !menuOpen?clickedBackdrop(event):null;
+    if(menuOpen && !inline.contains(event.target) && event.target!==triggers.get(inlineSource)){
+      closeInline();
+    }
   });
   document.addEventListener('pointercancel',()=>{backdropTarget=null;});
   document.addEventListener('click',event=>{
@@ -30,7 +33,7 @@ const selectPicker=(() => {
   const inline=document.createElement('div');
   inline.className='select-picker-options select-picker-inline';
   inline.id='select-picker-inline';
-  inline.setAttribute('popover','auto');
+  inline.setAttribute('popover','manual');
   inline.setAttribute('role','group');
   inline.setAttribute('aria-label','선택 가능한 항목');
   let inlineSource=null;
@@ -84,6 +87,19 @@ const selectPicker=(() => {
     sync(select);
     trigger.addEventListener('click',()=>openPicker(select));
     trigger.addEventListener('keydown',event=>{
+      if(inlineSource===select && inline.matches(':popover-open')){
+        if(event.key==='Escape' || event.key==='Tab'){
+          closeInline();
+          if(event.key==='Escape') event.preventDefault();
+          return;
+        }
+        if(['ArrowDown','ArrowUp'].includes(event.key)){
+          event.preventDefault();
+          const items=inline.querySelectorAll('button');
+          focusOption(items[event.key==='ArrowDown'?0:items.length-1],inline);
+          return;
+        }
+      }
       if(!['ArrowDown','ArrowUp'].includes(event.key)) return;
       event.preventDefault();
       openPicker(select);
@@ -240,7 +256,9 @@ const selectPicker=(() => {
     if(inline.parentElement!==parent) parent.append(inline);
     focus(select);
     inline.showPopover();
-    focusOption(items.find(item=>optionByButton.get(item).selected) || items[0],inline);
+    if(!window.matchMedia?.('(pointer: coarse)').matches){
+      focusOption(items.find(item=>optionByButton.get(item).selected) || items[0],inline);
+    }
   }
 
   function supportsPicker(select){
@@ -289,10 +307,6 @@ const selectPicker=(() => {
       else focusOption(items[index+(event.key==='ArrowDown'?1:-1)],inline);
     }
   });
-  document.addEventListener('focusin',event=>{
-    if(inline.contains(event.target) || event.target===inlineSource || event.target===(inlineSource && triggers.get(inlineSource))) return;
-    closeInline();
-  });
   function repositionInline(){
     if(typeof inline.hidePopover==='function' && inline.matches(':popover-open')){
       if(inlineSource?.isConnected) positionInline(inlineSource);
@@ -303,7 +317,7 @@ const selectPicker=(() => {
   window.visualViewport?.addEventListener('resize',repositionInline);
   window.visualViewport?.addEventListener('scroll',repositionInline);
   document.addEventListener('scroll',event=>{
-    if(event.target!==inline) closeInline();
+    if(event.target!==inline) repositionInline();
   },true);
 
   picker.addEventListener('touchmove',event=>{

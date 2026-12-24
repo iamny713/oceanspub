@@ -36,6 +36,8 @@
   width: min(440px, calc(100% - 24px)); max-height: calc(100dvh - 24px);
   padding: 20px; border: 1px solid var(--line); border-radius: var(--radius);
   color: var(--ink); background: var(--paper);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 .dealer-dialog::backdrop { background: #211e19a8; }
 .dealer-dialog-head { margin-bottom: 14px; }
