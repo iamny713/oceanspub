@@ -113,5 +113,4 @@ supabaseBackend.onSessionEnded(endRanking);
 void loadRanking();
 setInterval(()=>{if(!document.hidden && selectedWeek===null && supabaseBackend.hasSession()) void loadRanking();},60000);
 
-document.querySelector('.controls a').href=branchUrl('admin.html');
-void loadDisplayBranches();
+document.querySelector('.controls a').href='admin.html';

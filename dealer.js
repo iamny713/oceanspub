@@ -1,7 +1,6 @@
 'use strict';
 
 let snapshot=null;
-let branches=[];
 let pendingOpen=null;
 let entryMembers=[];
 const entryRequests=new Map();
@@ -41,20 +40,19 @@ function playerRows(game){
 
 function renderDealer(keepDialog=false){
   header.innerHTML=`<div class="topbar dealer-top"><span class="dealer-brand">OCEANS <b>♦</b> PUB</span>
-    ${snapshot?'<div class="dealer-tools"><div data-branch-picker></div><button type="button" data-dealer="refresh">새로고침</button><button type="button" data-dealer="logout">로그아웃</button></div>':''}</div>`;
+    ${snapshot?'<div class="dealer-tools"><button type="button" data-dealer="refresh">새로고침</button><button type="button" data-dealer="logout">로그아웃</button></div>':''}</div>`;
   const status=`<p class="status" role="status">${escapeHtml(message)}</p>`;
   if(!snapshot){
     app.innerHTML=status+loginPage({title:'딜러 로그인',subtitle:'진행할 게임을 열고 참가자 결과를 기록하세요.',nameLabel:'딜러 이메일',passwordLabel:'비밀번호'});
     return;
   }
-  renderBranchPicker(header.querySelector('[data-branch-picker]'),branches);
   const game=snapshot.games[0];
   if(playerFilterGame!==game?.id){
     playerFilterGame=game?.id;
     playerQuery='';
     onlyUnranked=false;
   }
-  const otherBranch=branches.find(item=>item.slug===snapshot.activeBranch && item.slug!==supabaseBackend.branch);
+  const otherBranch=snapshot.activeBranch && snapshot.activeBranch!==supabaseBackend.branch;
   const ready=Boolean(game?.players.length && game.players.every(player=>player.rank!==null && player.prize!==null));
   const content=status+`<div class="dealer-heading"><div><h1>내 게임</h1><p>${escapeHtml(snapshot.dealerName ?? '딜러')}</p></div>
     ${snapshot.dealerName && !snapshot.activeBranch && snapshot.templates.length?'<button type="button" class="primary" data-dealer="open">게임 등록</button>':''}</div>
@@ -73,8 +71,7 @@ function renderDealer(keepDialog=false){
         <p>${ready?'결과를 관리자에게 전달합니다.':'모든 참가자의 순위와 프라이즈를 입력하면 완료할 수 있습니다.'}</p>
         <button type="button" class="primary" data-dealer="complete" ${ready?'':'disabled'}>관리자에게 전달</button>
       </div>`:
-      otherBranch?`<p>담당 게임이 ${escapeHtml(otherBranch.name)}에서 진행 중입니다.</p>
-        <a href="${escapeHtml(branchUrl(location.href,otherBranch.slug))}">담당 게임 보기</a>`:
+      otherBranch?`<p>다른 지점에 진행 중인 게임이 남아 있습니다. 관리자에게 확인을 요청해 주세요.</p>`:
       `<p class="empty-state">${!snapshot.dealerName?'관리자에게 딜러 이름 등록을 요청해 주세요.':
         snapshot.templates.length?'담당 게임이 없습니다. 게임을 등록해 주세요.':'관리자가 게임 종류를 등록하면 새 게임을 열 수 있습니다.'}</p>`}</section>`;
   if(keepDialog){
@@ -88,11 +85,7 @@ function renderDealer(keepDialog=false){
 
 async function connectDealer(load){
   const next=await load();
-  const active=supabaseBackend.sessionId();
-  const available=await supabaseBackend.rpc('oceans_branch_list');
-  if(active!==supabaseBackend.sessionId()) return;
   snapshot=next;
-  branches=available;
   message='';
   renderDealer();
 }
@@ -307,7 +300,6 @@ app.addEventListener('submit',event=>{
 
 function resetDealer(){
   snapshot=null;
-  branches=[];
   pendingOpen=null;
   entryMembers=[];
   entryRequests.clear();

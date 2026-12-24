@@ -169,7 +169,7 @@ function render(){
     <span class="member-wordmark" aria-label="Oceans Pub">OCEANS<span aria-hidden="true">♦</span>PUB</span>
     <div class="account">
       <button type="button" data-action="install-member-app" ${hideMemberInstallButton()?'hidden':''}>앱 설치</button>
-      ${memberId?`<div data-branch-picker></div><span class="member-account-name">${escapeHtml(memberName(memberId))}</span>
+      ${memberId?`<span class="member-account-name">${escapeHtml(memberName(memberId))}</span>
       <button data-action="refresh">새로고침</button><button data-action="logout">로그아웃</button>`:''}
     </div></div>`;
   app.innerHTML=`<p class="status" role="status">${escapeHtml(message)}</p>`+
@@ -177,7 +177,6 @@ function render(){
       subtitle:'내 포인트와 게임 기록',title:'회원 로그인',nameLabel:'닉네임',
       passwordLabel:'숫자 비밀번호',numeric:true
     }));
-  if(memberId) renderBranchPicker(header.querySelector('[data-branch-picker]'),data.branches);
   const dialog=app.querySelector('.member-password-panel');
   if(dialog){
     dialog.addEventListener('cancel',event=>event.preventDefault());

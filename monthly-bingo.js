@@ -277,11 +277,11 @@ async function loadBoard(next=month){
     const version=next+':'+report.publishedAt;
     month=next;
     monthInput.value=month;
-    displayLink.href=branchUrl(programPage+'?display=1&month='+month);
+    displayLink.href=programPage+'?display=1&month='+month;
     const [year,number]=month.split('-');
     document.querySelector('#bingo-period').textContent=`${year}년 ${Number(number)}월`;
     if(display){
-      document.querySelector('#bingo-back').href=branchUrl(programPage+'?month='+month);
+      document.querySelector('#bingo-back').href=programPage+'?month='+month;
       if(version!==displayedVersion) renderBoard(report.content);
       displayedVersion=version;
       const tvBoard=document.querySelector('[data-tv-board]');
@@ -400,7 +400,7 @@ if(!display) document.querySelector('#bingo-fixed-notices').replaceChildren(
 );
 if(display){
   document.body.classList.add('bingo-display');
-  document.querySelector('#bingo-back').href=branchUrl(programPage+'?month='+month);
+  document.querySelector('#bingo-back').href=programPage+'?month='+month;
   document.querySelector('#bingo-back').textContent=`${programLabel} 관리`;
   fullscreen.addEventListener('click',async()=>{
     try{
@@ -420,11 +420,4 @@ document.addEventListener('focusout',event=>{
 supabaseBackend.onSessionEnded(endSession);
 void loadBoard();
 
-if(!display) document.querySelector('#bingo-back').href=branchUrl('admin.html');
-void loadDisplayBranches(async next=>{
-  if(next===supabaseBackend.branch || busy) return;
-  if(Object.keys(pending).length) await saveProgress();
-  if(Object.keys(pending).length || busy) return;
-  if(dirtyTitles && !window.confirm('입력한 미션을 두고 다른 지점으로 이동할까요?')) return;
-  switchBranch(next);
-});
+if(!display) document.querySelector('#bingo-back').href='admin.html';

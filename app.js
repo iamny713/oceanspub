@@ -832,7 +832,7 @@ async function loadStaffAccounts(){
 function accountPage(){
   return `<h1>계정 관리</h1>
     <section class="panel">
-      <div class="row"><h2>관리자 · 딜러 계정</h2><a href="${escapeHtml(branchUrl('dealer.html'))}" target="_blank" rel="noopener">딜러 로그인 열기 ↗</a></div>
+      <div class="row"><h2>관리자 · 딜러 계정</h2><a href="dealer.html" target="_blank" rel="noopener">딜러 로그인 열기 ↗</a></div>
       ${staffAccounts===null?'<p>계정 목록을 불러오지 못했습니다. 새로고침해 주세요.</p>':
         table(['계정 유형','이름','이메일','발급일 (한국 시간)','관리'],staffAccounts.map(account=>[
           staffRoleLabels[account.role],escapeHtml(account.name || '미등록'),escapeHtml(account.email || '—'),transactionTime(account.createdAt),
@@ -1109,9 +1109,7 @@ function render(){
   document.body.classList.toggle('admin-shell',Boolean(session));
   header.innerHTML=`<div class="topbar">
     <span class="admin-wordmark" aria-label="Oceans Pub">OCEANS<span aria-hidden="true">♦</span>PUB</span>
-    ${session?`${data.branches?`<div class="admin-branches">
-      <div data-branch-picker></div><button type="button" data-action="add-branch">지점 추가</button>
-    </div>`:''}<nav aria-label="주 메뉴">
+    ${session?`<nav aria-label="주 메뉴">
       <div class="nav-group" role="group" aria-labelledby="shop-nav-heading">
         <h2 id="shop-nav-heading">매장 관리</h2>
         ${[
@@ -1120,17 +1118,16 @@ function render(){
       </div>
       <div class="nav-group" role="group" aria-labelledby="ranking-nav-heading">
         <h2 id="ranking-nav-heading">미션과 랭킹 관리</h2>
-        <a class="nav-link" href="${escapeHtml(branchUrl('weekly-ranking.html'))}" target="_blank" rel="noopener">주간랭킹 <span aria-hidden="true">↗</span></a>
-        <a class="nav-link" href="${escapeHtml(branchUrl('monthly-bingo.html'))}">월간 빙고</a>
-        <a class="nav-link" href="${escapeHtml(branchUrl('monthly-missions.html'))}">월간 미션</a>
-        <a class="nav-link" href="${escapeHtml(branchUrl('star-mission.html'))}">별 미션</a>
+        <a class="nav-link" href="weekly-ranking.html" target="_blank" rel="noopener">주간랭킹 <span aria-hidden="true">↗</span></a>
+        <a class="nav-link" href="monthly-bingo.html">월간 빙고</a>
+        <a class="nav-link" href="monthly-missions.html">월간 미션</a>
+        <a class="nav-link" href="star-mission.html">별 미션</a>
       </div>
     </nav>
       <div class="account"><span>관리자</span><button data-action="refresh">새로고침</button><button data-action="logout">로그아웃</button></div>`:''}</div>`;
   app.innerHTML=`<p class="status" role="status">${escapeHtml(message)}</p>`+
     (!session?loginPage({subtitle:'회원 · 포인트 · 게임 운영',title:'관리자 로그인',nameLabel:'관리자 이메일',passwordLabel:'비밀번호'}):
       ({games:gamePage,templates:templatePage,points:pointPage,'point-stats':pointStatisticsPage,members:memberAdmin,accounts:accountPage})[tab]());
-  if(session) renderBranchPicker(header.querySelector('[data-branch-picker]'),data.branches);
   const selectedDay=app.querySelector('[data-action="game-chart-day"][aria-pressed="true"]');
   if(selectedDay){
     const chart=selectedDay.closest('.point-chart-scroll');
@@ -1163,14 +1160,6 @@ document.addEventListener('click',event=>{
       message='이름을 저장했습니다.';
       render();
     },'이름을 저장하는 중…');
-  }
-  if(action==='add-branch'){
-    const name=window.prompt('추가할 지점 이름을 입력해 주세요.','')?.trim();
-    if(!name) return;
-    return runRemote(async()=>{
-      const branch=await supabaseBackend.rpc('oceans_add_branch',{p_name:name});
-      switchBranch(branch);
-    },'지점을 추가하는 중…');
   }
   if(action==='tab'){
     const nextTab=button.dataset.tab;

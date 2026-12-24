@@ -9,15 +9,13 @@
 <link rel="stylesheet" href="weekly-ranking.css?v=3">
 <link rel="stylesheet" href="admin-ui.css?v=1">
 <link rel="stylesheet" href="tv-fit.css?v=3">
-<script defer src="supabase-browser.js?v=5"></script>
-<script defer src="branch-controls.js?v=1"></script>
+<script defer src="supabase-browser.js?v=7"></script>
 <script defer src="select-picker.js?v=2"></script>
-<script defer src="weekly-ranking.js?v=4"></script>
+<script defer src="weekly-ranking.js?v=5"></script>
 <script defer src="tv-fit.js?v=2"></script>
 </head>
 <body data-view="admin">
 <header class="controls">
-  <div data-branch-picker></div>
   <a href="admin.html">관리자 화면</a>
   <div class="week-controls" aria-label="조회할 주">
     <button type="button" id="previous-week" disabled>이전 주</button>
@@ -28,7 +26,7 @@
 </header>
 <main data-tv-board class="ranking-board">
   <div class="board-header">
-    <span class="brand"><span class="brand-mark" aria-hidden="true"></span>OCEANS<span class="brand-end">PUB</span></span> <span class="branch-name" data-branch-name></span>
+    <span class="brand"><span class="brand-mark" aria-hidden="true"></span>OCEANS<span class="brand-end">PUB</span></span> <span class="branch-name">미사점</span>
     <h1>주간랭킹 <span>OCEANSTAR</span></h1>
     <p id="ranking-period"></p>
   </div>
